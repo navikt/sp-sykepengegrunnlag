@@ -1,14 +1,28 @@
 # sp-sykepengegrunnlag
 
-Appen fastsetter sykepengegrunnlaget. Den svarer på behovet `Sykepengegrunnlag` fra Spleis med en sykepengegrunnlag-ID. Den fastsetter grunnlaget for arbeidstakere fra inntektsmeldinger og a-ordningen, og for selvstendig næringsdrivende fra søknaden. På behovet `SykepengegrunnlagResultat` svarer den med grunnlaget for en sykepengegrunnlag-ID.
+Fastsetter sykepengegrunnlaget og tar vare på alle versjonene av det.
 
-Appen henter inntektsmeldingene og søknadene fra Spedisjon, inntektene fra a-ordningen fra inntektskomponenten og slår opp rettighetskategorien i sp-rettighetskategori. Reglene for beregningsgrunnlaget, omregnet årsinntekt etter § 8-28, 6G-begrensningen, § 8-35 for selvstendig næringsdrivende og grunnbeløpet er kopiert fra Spleis. Grunnlaget, opplysningene fra inntektsmeldingene, den pensjonsgivende inntekten fra søknadene, hele svaret fra a-ordningen og lovreferansene lagres i appens egen Postgres-database. Appen lagrer ikke kopier av inntektsmeldingene eller søknadene.
+## Hva appen gjør
 
-Mens appen er i skyggedrift, sammenligner den det nyeste grunnlaget for skjæringstidspunktet med `sykepengegrunnlagsfakta` i godkjenningsbehovet fra Spleis. Grunnlag fra backfill er ikke med. Utfallet `lik`, `forskjell` eller `mangler` logges og telles i metrikken `sykepengegrunnlag_sammenligning_i_skyggedrift`. Appen svarer ikke på godkjenningsbehovet.
+Når Spleis trenger et sykepengegrunnlag, fastsetter appen det og svarer med en ID for grunnlaget. For arbeidstakere bygger grunnlaget på inntektsmeldinger og inntekter fra a-ordningen. For selvstendig næringsdrivende bygger det på den pensjonsgivende inntekten i søknaden. Med ID-en kan andre spørre appen om selve grunnlaget.
 
-Appen tar også imot skjønnsfastsettelser og overstyringer av inntekt fra Spesialist, og grunnbeløpsreguleringer fra spregulering. Da lager den et nytt grunnlag og sier fra til Spleis om at grunnlaget er endret.
+Når saksbehandleren skjønnsfastsetter, overstyrer inntekt eller overstyrer arbeidsforhold, eller når grunnbeløpet reguleres, lager appen et nytt grunnlag og forteller at grunnlaget er endret. Grunnlagene og opplysningene de bygger på, lagres i appens egen database. Appen lagrer ikke kopier av inntektsmeldingene eller søknadene.
 
-Speil kan hente alle grunnlagene for et skjæringstidspunkt gjennom et REST-API, og viser dem i utviklerfanen. Kallet krever saksbehandlerens Azure AD-token med lesetilgang, og appen kontrollerer tilgangen til personen i tilgangsmaskinen. OpenAPI-specen ligger på `/api/openapi.json`, og Swagger UI på `/api/swagger`.
+Appen er i skyggedrift. Den sammenligner grunnlaget sitt med grunnlaget Spleis har regnet ut, men svarer ikke på godkjenningsbehovet.
+
+Speil viser alle grunnlagene for et skjæringstidspunkt i utviklerfanen. Kallet krever at saksbehandleren har lesetilgang og tilgang til personen.
+
+## Integrasjoner
+
+- **Mottar** behovene `Sykepengegrunnlag` fra Spleis og `SykepengegrunnlagResultat` på rapiden.
+- **Mottar** skjønnsfastsettelser og overstyringer av inntekt og arbeidsforhold fra Spesialist, og grunnbeløpsreguleringer fra spregulering.
+- **Mottar** godkjenningsbehovet fra Spleis for å sammenligne grunnlagene.
+- **Henter** inntektsmeldinger og søknader fra Spedisjon, inntekter fra a-ordningen fra inntektskomponenten og rettighetskategorien fra sp-rettighetskategori.
+- **Henter** tilgangen til personen fra tilgangsmaskinen.
+- **Svarer** med løsningene på rapiden, og sender `endret_sykepengegrunnlag` på rapiden når grunnlaget er endret.
+- **Svarer** Speil på REST-kall. OpenAPI-specen ligger på `/api/openapi.json`, og Swagger UI på `/api/swagger`.
+
+## Kjøre lokalt
 
 For å kjøre API-et lokalt for Speil kjører du `main` i `LocalApp.kt` (under `src/test`). Appen starter på port 8686 med eksempeldata i minnet.
 
