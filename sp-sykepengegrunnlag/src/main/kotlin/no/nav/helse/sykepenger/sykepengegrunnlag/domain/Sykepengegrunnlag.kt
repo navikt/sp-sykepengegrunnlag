@@ -286,11 +286,23 @@ internal class Sykepengegrunnlagsbehov(
     val arbeidsgivere: List<Arbeidsgiver>,
     val søknadInternDokumentId: InternDokumentId?,
 ) {
+    init {
+        require(arbeidsgivere.isNotEmpty() != (søknadInternDokumentId != null)) {
+            "Behovet må ha enten arbeidsgivere eller søknad fra selvstendig næringsdrivende"
+        }
+    }
+
     data class Arbeidsgiver(
         val orgnummer: Organisasjonsnummer,
         val inntektskilde: Inntektskilde,
         val inntektsmeldingInternDokumentId: InternDokumentId?,
-    )
+    ) {
+        init {
+            require((inntektskilde == Inntektskilde.INNTEKTSMELDING) == (inntektsmeldingInternDokumentId != null)) {
+                "Arbeidsgiveren må ha inntektsmelding når, og bare når, inntektskilden er INNTEKTSMELDING"
+            }
+        }
+    }
 }
 
 internal enum class Opphav {

@@ -2,6 +2,7 @@ package no.nav.helse.sykepenger.sykepengegrunnlag.client.inntektskomponenten
 
 import com.github.navikt.tbd_libs.azure.AzureTokenProvider
 import com.github.navikt.tbd_libs.result_object.getOrThrow
+import no.nav.helse.sykepenger.sykepengegrunnlag.application.AOrdningen
 import no.nav.helse.sykepenger.sykepengegrunnlag.domain.AOrdningsinntekt
 import no.nav.helse.sykepenger.sykepengegrunnlag.domain.AOrdningsoppslag
 import no.nav.helse.sykepenger.sykepengegrunnlag.domain.Identitetsnummer
@@ -22,8 +23,8 @@ internal class InntektskomponentenClient(
     private val scope: String,
     private val tokenProvider: AzureTokenProvider,
     private val httpClient: HttpClient = HttpClient.newHttpClient(),
-) {
-    fun hentInntekterForSykepengegrunnlag(
+) : AOrdningen {
+    override fun hentInntekterForSykepengegrunnlag(
         fødselsnummer: Identitetsnummer,
         måneder: ClosedRange<YearMonth>,
     ): AOrdningsoppslag {

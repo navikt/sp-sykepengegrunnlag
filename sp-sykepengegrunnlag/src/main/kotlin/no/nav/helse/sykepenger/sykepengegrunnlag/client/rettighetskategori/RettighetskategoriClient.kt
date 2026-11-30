@@ -2,6 +2,7 @@ package no.nav.helse.sykepenger.sykepengegrunnlag.client.rettighetskategori
 
 import com.github.navikt.tbd_libs.azure.AzureTokenProvider
 import com.github.navikt.tbd_libs.result_object.getOrThrow
+import no.nav.helse.sykepenger.sykepengegrunnlag.application.Rettighetskategorier
 import no.nav.helse.sykepenger.sykepengegrunnlag.domain.Hovedkategori
 import no.nav.helse.sykepenger.sykepengegrunnlag.domain.Identitetsnummer
 import no.nav.helse.sykepenger.sykepengegrunnlag.domain.RettighetskategoriId
@@ -18,8 +19,8 @@ internal class RettighetskategoriClient(
     private val scope: String,
     private val tokenProvider: AzureTokenProvider,
     private val httpClient: HttpClient = HttpClient.newHttpClient(),
-) {
-    fun hentHovedkategori(
+) : Rettighetskategorier {
+    override fun hentHovedkategori(
         rettighetskategoriId: RettighetskategoriId,
         fødselsnummer: Identitetsnummer,
     ): Hovedkategori {

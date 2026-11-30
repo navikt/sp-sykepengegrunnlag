@@ -59,9 +59,10 @@ internal class SkjønnsmessigFastsettelseRiver(
 
         medMdc(MdcKey.IDENTITETSNUMMER to fødselsnummer.verdi) {
             try {
-                sykepengegrunnlagsendring.endre(fødselsnummer, skjæringstidspunkt, Opphav.SKJØNNSFASTSETTELSE, context, meterRegistry) { forrige ->
-                    forrige.skjønnsfastsett(skjønnsfastsettelseId, fastsettelser)
-                }
+                sykepengegrunnlagsendring
+                    .endre(fødselsnummer, skjæringstidspunkt, Opphav.SKJØNNSFASTSETTELSE) { forrige ->
+                        forrige.skjønnsfastsett(skjønnsfastsettelseId, fastsettelser)
+                    }.publiser(context, meterRegistry)
             } catch (ex: Exception) {
                 loggError(
                     "Feil under skjønnsfastsettelse av sykepengegrunnlaget",

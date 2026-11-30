@@ -2,6 +2,8 @@ package no.nav.helse.sykepenger.sykepengegrunnlag.db
 
 import kotliquery.sessionOf
 import no.nav.helse.sykepenger.sykepengegrunnlag.TestDatabase
+import no.nav.helse.sykepenger.sykepengegrunnlag.domain.AOrdningsinntekt
+import no.nav.helse.sykepenger.sykepengegrunnlag.domain.AOrdningsoppslag
 import no.nav.helse.sykepenger.sykepengegrunnlag.domain.Arbeidsforholdoverstyring
 import no.nav.helse.sykepenger.sykepengegrunnlag.domain.Arbeidsgiverinntekt
 import no.nav.helse.sykepenger.sykepengegrunnlag.domain.Identitetsnummer
@@ -13,20 +15,27 @@ import no.nav.helse.sykepenger.sykepengegrunnlag.domain.Opphav
 import no.nav.helse.sykepenger.sykepengegrunnlag.domain.Organisasjonsnummer
 import no.nav.helse.sykepenger.sykepengegrunnlag.domain.OverstyringId
 import no.nav.helse.sykepenger.sykepengegrunnlag.domain.OverstyrtInntekt
+import no.nav.helse.sykepenger.sykepengegrunnlag.domain.PensjonsgivendeInntekt
 import no.nav.helse.sykepenger.sykepengegrunnlag.domain.RettighetskategoriId
+import no.nav.helse.sykepenger.sykepengegrunnlag.domain.Skatteopplysning
 import no.nav.helse.sykepenger.sykepengegrunnlag.domain.Skjønnsfastsatt
 import no.nav.helse.sykepenger.sykepengegrunnlag.domain.Skjønnsfastsettelse
 import no.nav.helse.sykepenger.sykepengegrunnlag.domain.SkjønnsfastsettelseId
 import no.nav.helse.sykepenger.sykepengegrunnlag.domain.Sykepengegrunnlag
+import no.nav.helse.sykepenger.sykepengegrunnlag.domain.Søknad
+import no.nav.helse.sykepenger.sykepengegrunnlag.domain.SøknadId
+import no.nav.sykepenger.libs.testing.assertions.assertJsonEquals
 import no.nav.sykepenger.libs.testing.testdata.lagIdentitetsnummer
 import no.nav.sykepenger.libs.testing.testdata.lagOrganisasjonsnummer
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertNull
+import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import java.math.BigDecimal
 import java.time.Instant
 import java.time.LocalDate
+import java.time.YearMonth
 import java.util.UUID
 
 internal class PgSykepengegrunnlagRepositoryTest {
@@ -195,6 +204,152 @@ internal class PgSykepengegrunnlagRepositoryTest {
         assertNull(finnOrNull(Sykepengegrunnlag.Id(UUID.randomUUID())))
     }
 
+    @Test
+    fun `lagrer inntektsmeldingen én gang, og ett oppslag per grunnlag som bruker den`() {
+        val mottatt = Instant.parse("2026-01-15T08:30:00Z")
+        val inntektsmelding = lagInntektsmelding(mottattDato = mottatt)
+        val første = Sykepengegrunnlag.fastsett(Identitetsnummer.fraString(FØDSELSNUMMER), SKJÆRINGSTIDSPUNKT, RETTIGHETSKATEGORI_ID, listOf(Arbeidsgiverinntekt.fraInntektsmelding(inntektsmelding)), Instant.now())
+        val andre = Sykepengegrunnlag.fastsett(Identitetsnummer.fraString(FØDSELSNUMMER), SKJÆRINGSTIDSPUNKT.plusMonths(2), RETTIGHETSKATEGORI_ID, listOf(Arbeidsgiverinntekt.fraInntektsmelding(inntektsmelding.copy(hentet = Instant.now().plusSeconds(60)))), Instant.now())
+
+        lagre(første, inntektsmeldinger = listOf(inntektsmelding))
+        lagre(andre, inntektsmeldinger = listOf(inntektsmelding))
+
+        assertEquals(
+            listOf(
+                TestDatabase.Inntektsmeldingrad(
+                    internDokumentId = inntektsmelding.internDokumentId.uuid,
+                    inntektsmeldingId = inntektsmelding.inntektsmeldingId.uuid,
+                    orgnummer = inntektsmelding.orgnummer.verdi,
+                    beregnetInntekt = BigDecimal("30000.00"),
+                    mottattDato = mottatt,
+                ),
+            ),
+            TestDatabase.inntektsmeldinger(),
+        )
+        val oppslag = TestDatabase.inntektsmeldingoppslag()
+        assertEquals(listOf(første.id.uuid, andre.id.uuid), oppslag.map { it.first })
+        assertTrue(oppslag[0].second < oppslag[1].second)
+    }
+
+    @Test
+    fun `lagrer hele svaret fra a-ordningen, og skatteopplysningene til arbeidsgiveren peker på oppslaget`() {
+        val a1 = lagOrganisasjonsnummer()
+        val a2 = lagOrganisasjonsnummer()
+        val svar = """{"arbeidsInntektMaaned": [{"aarMaaned": "2025-10"}]}"""
+        val oppslag =
+            AOrdningsoppslag(
+                id = AOrdningsoppslag.Id(UUID.randomUUID()),
+                måneder = YearMonth.of(2025, 10)..YearMonth.of(2025, 12),
+                ainntektsfilter = "8-28Sykepenger",
+                inntekter =
+                    listOf(
+                        AOrdningsinntekt(a1, Skatteopplysning(YearMonth.of(2025, 10), BigDecimal("30000"), Skatteopplysning.Inntekttype.LØNNSINNTEKT, "kontantytelse", "fastloenn")),
+                        AOrdningsinntekt(a1, Skatteopplysning(YearMonth.of(2025, 12), BigDecimal("2000"), Skatteopplysning.Inntekttype.YTELSE_FRA_OFFENTLIGE, "kontantytelse", "sykepenger")),
+                        AOrdningsinntekt(a2, Skatteopplysning(YearMonth.of(2025, 11), BigDecimal("10000"), Skatteopplysning.Inntekttype.LØNNSINNTEKT, "kontantytelse", "fastloenn")),
+                    ),
+                svar = svar,
+                hentet = Instant.now(),
+            )
+        val grunnlag =
+            Sykepengegrunnlag.fastsett(
+                Identitetsnummer.fraString(FØDSELSNUMMER),
+                SKJÆRINGSTIDSPUNKT,
+                RETTIGHETSKATEGORI_ID,
+                listOf(Arbeidsgiverinntekt.fraAOrdningen(Organisasjonsnummer.fraString(a1), oppslag)),
+                Instant.now(),
+            )
+
+        lagre(grunnlag, aOrdningsoppslag = oppslag)
+
+        val lagretOppslag = TestDatabase.aOrdningsoppslagrader().single()
+        assertEquals(oppslag.id.uuid, lagretOppslag.id)
+        assertEquals(FØDSELSNUMMER, lagretOppslag.fødselsnummer)
+        assertEquals(YearMonth.of(2025, 10), lagretOppslag.førsteMåned)
+        assertEquals(YearMonth.of(2025, 12), lagretOppslag.sisteMåned)
+        assertEquals("8-28Sykepenger", lagretOppslag.ainntektsfilter)
+        assertJsonEquals(svar, lagretOppslag.svar)
+        assertEquals(listOf(oppslag.id.uuid), TestDatabase.arbeidsgivere().map { it.aOrdningsoppslagId })
+        assertEquals(
+            listOf(
+                TestDatabase.Skatteopplysningsrad(grunnlag.id.uuid, a1, YearMonth.of(2025, 10), BigDecimal("30000.00"), "LØNNSINNTEKT", "kontantytelse", "fastloenn"),
+                TestDatabase.Skatteopplysningsrad(grunnlag.id.uuid, a1, YearMonth.of(2025, 12), BigDecimal("2000.00"), "YTELSE_FRA_OFFENTLIGE", "kontantytelse", "sykepenger"),
+            ),
+            TestDatabase.skatteopplysninger(),
+        )
+        assertEquals(emptyList<TestDatabase.Inntektsmeldingrad>(), TestDatabase.inntektsmeldinger())
+    }
+
+    @Test
+    fun `lagrer søknaden, de pensjonsgivende inntektene og lovreferansene for selvstendig næringsdrivende`() {
+        val søknad =
+            Søknad(
+                internDokumentId = InternDokumentId(UUID.randomUUID()),
+                søknadId = SøknadId(UUID.randomUUID()),
+                pensjonsgivendeInntekter =
+                    listOf(
+                        PensjonsgivendeInntekt(2016, true, 60000, 40000, 400000, 0),
+                        PensjonsgivendeInntekt(2015, true, 0, 0, 440000, 10000),
+                        PensjonsgivendeInntekt(2014, false, 0, 0, 380000, 0),
+                    ),
+                hentet = Instant.now(),
+            )
+        val grunnlag = Sykepengegrunnlag.fastsettForSelvstendig(Identitetsnummer.fraString(FØDSELSNUMMER), LocalDate.of(2018, 6, 16), RETTIGHETSKATEGORI_ID, søknad, Instant.now())
+
+        lagre(grunnlag)
+
+        val id = grunnlag.id.uuid
+        assertEquals(emptyList<TestDatabase.Arbeidsgiverrad>(), TestDatabase.arbeidsgivere())
+        val selvstendig = TestDatabase.selvstendiginntekter().single()
+        assertEquals(id, selvstendig.sykepengegrunnlagId)
+        assertEquals(søknad.internDokumentId.uuid, selvstendig.søknadInternDokumentId)
+        assertEquals(0, BigDecimal("478906").compareTo(selvstendig.fastsattÅrsinntekt))
+        assertJsonEquals(
+            """
+            [
+              {"inntektsår": 2016, "beløp": 500000, "gjennomsnittligG": 91740},
+              {"inntektsår": 2015, "beløp": 450000, "gjennomsnittligG": 89502},
+              {"inntektsår": 2014, "beløp": 380000, "gjennomsnittligG": 87328}
+            ]
+            """,
+            selvstendig.pensjonsgivendeInntekter,
+        )
+        assertEquals(listOf(TestDatabase.Søknadsrad(søknad.internDokumentId.uuid, søknad.søknadId.uuid)), TestDatabase.søknader())
+        val dokument = søknad.internDokumentId.uuid
+        assertEquals(
+            listOf(
+                TestDatabase.PensjonsgivendeInntektsrad(dokument, 2014, false, 0, 0, 380000, 0),
+                TestDatabase.PensjonsgivendeInntektsrad(dokument, 2015, true, 0, 0, 440000, 10000),
+                TestDatabase.PensjonsgivendeInntektsrad(dokument, 2016, true, 60000, 40000, 400000, 0),
+            ),
+            TestDatabase.pensjonsgivendeInntekter(),
+        )
+        assertEquals(
+            listOf(
+                TestDatabase.Lovreferanserad(id, "folketrygdloven", "8-10", 2, 1, null, LocalDate.of(2020, 1, 1), "VILKAR_BEREGNET"),
+                TestDatabase.Lovreferanserad(id, "folketrygdloven", "8-35", 2, null, null, LocalDate.of(2018, 12, 20), "VILKAR_BEREGNET"),
+            ),
+            TestDatabase.lovreferanser(),
+        )
+    }
+
+    private fun lagre(
+        grunnlag: Sykepengegrunnlag,
+        inntektsmeldinger: List<Inntektsmelding> = emptyList(),
+        aOrdningsoppslag: AOrdningsoppslag? = null,
+    ) = sessionOf(TestDatabase.dataSource).use { session ->
+        session.transaction { PgSykepengegrunnlagRepository(it).lagre(grunnlag, inntektsmeldinger, aOrdningsoppslag) }
+    }
+
+    private fun lagInntektsmelding(mottattDato: Instant = Instant.now()) =
+        Inntektsmelding(
+            internDokumentId = InternDokumentId(UUID.randomUUID()),
+            inntektsmeldingId = InntektsmeldingId(UUID.randomUUID()),
+            orgnummer = Organisasjonsnummer.fraString(lagOrganisasjonsnummer()),
+            beregnetInntektMånedlig = BigDecimal("30000"),
+            mottattDato = mottattDato,
+            hentet = Instant.now(),
+        )
+
     private fun finnOrNull(id: Sykepengegrunnlag.Id) =
         sessionOf(TestDatabase.dataSource).use { session ->
             session.transaction { PgSykepengegrunnlagRepository(it).finnOrNull(id) }
@@ -231,15 +386,7 @@ internal class PgSykepengegrunnlagRepositoryTest {
         fødselsnummer: String,
         skjæringstidspunkt: LocalDate,
     ): Sykepengegrunnlag {
-        val inntektsmelding =
-            Inntektsmelding(
-                internDokumentId = InternDokumentId(UUID.randomUUID()),
-                inntektsmeldingId = InntektsmeldingId(UUID.randomUUID()),
-                orgnummer = Organisasjonsnummer.fraString(lagOrganisasjonsnummer()),
-                beregnetInntektMånedlig = BigDecimal("30000"),
-                mottattDato = Instant.now(),
-                hentet = Instant.now(),
-            )
+        val inntektsmelding = lagInntektsmelding()
         val grunnlag =
             Sykepengegrunnlag.fastsett(
                 fødselsnummer = Identitetsnummer.fraString(fødselsnummer),
@@ -248,14 +395,13 @@ internal class PgSykepengegrunnlagRepositoryTest {
                 arbeidsgivere = listOf(Arbeidsgiverinntekt.fraInntektsmelding(inntektsmelding)),
                 nå = Instant.now(),
             )
-        sessionOf(TestDatabase.dataSource).use { session ->
-            session.transaction { PgSykepengegrunnlagRepository(it).lagre(grunnlag, listOf(inntektsmelding), null) }
-        }
+        lagre(grunnlag, listOf(inntektsmelding))
         return grunnlag
     }
 
     private companion object {
         val FØDSELSNUMMER = lagIdentitetsnummer()
         val SKJÆRINGSTIDSPUNKT: LocalDate = LocalDate.of(2026, 1, 1)
+        val RETTIGHETSKATEGORI_ID = RettighetskategoriId(UUID.randomUUID())
     }
 }

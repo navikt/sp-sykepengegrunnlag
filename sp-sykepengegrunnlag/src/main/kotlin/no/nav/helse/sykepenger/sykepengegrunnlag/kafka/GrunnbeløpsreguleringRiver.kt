@@ -46,9 +46,10 @@ internal class GrunnbeløpsreguleringRiver(
 
         medMdc(MdcKey.IDENTITETSNUMMER to fødselsnummer.verdi) {
             try {
-                sykepengegrunnlagsendring.endre(fødselsnummer, skjæringstidspunkt, Opphav.GRUNNBELØPSREGULERING, context, meterRegistry) { forrige ->
-                    forrige.grunnbeløpsreguler(nå = Instant.now())
-                }
+                sykepengegrunnlagsendring
+                    .endre(fødselsnummer, skjæringstidspunkt, Opphav.GRUNNBELØPSREGULERING) { forrige ->
+                        forrige.grunnbeløpsreguler(nå = Instant.now())
+                    }.publiser(context, meterRegistry)
             } catch (ex: Exception) {
                 loggError(
                     "Feil under grunnbeløpsregulering av sykepengegrunnlaget",

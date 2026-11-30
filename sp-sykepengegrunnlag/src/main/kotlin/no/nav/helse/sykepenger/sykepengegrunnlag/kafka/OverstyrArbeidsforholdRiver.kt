@@ -60,10 +60,11 @@ internal class OverstyrArbeidsforholdRiver(
 
         medMdc(MdcKey.IDENTITETSNUMMER to fødselsnummer.verdi) {
             try {
-                sykepengegrunnlagsendring.endre(fødselsnummer, skjæringstidspunkt, Opphav.OVERSTYRING_ARBEIDSFORHOLD, context, meterRegistry) { forrige ->
-                    loggUkjenteArbeidsforhold(forrige, overstyringer, overstyringId)
-                    forrige.overstyrArbeidsforhold(overstyringer)
-                }
+                sykepengegrunnlagsendring
+                    .endre(fødselsnummer, skjæringstidspunkt, Opphav.OVERSTYRING_ARBEIDSFORHOLD) { forrige ->
+                        loggUkjenteArbeidsforhold(forrige, overstyringer, overstyringId)
+                        forrige.overstyrArbeidsforhold(overstyringer)
+                    }.publiser(context, meterRegistry)
             } catch (ex: Exception) {
                 loggError(
                     "Feil under overstyring av arbeidsforhold i sykepengegrunnlaget",

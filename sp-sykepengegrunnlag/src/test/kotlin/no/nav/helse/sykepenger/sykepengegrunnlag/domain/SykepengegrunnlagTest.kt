@@ -434,7 +434,15 @@ internal class SykepengegrunnlagTest {
 
         assertTrue(grunnlag.kanGjenbrukesFor(lagBehov(grunnlag)))
         assertFalse(grunnlag.kanGjenbrukesFor(lagBehov(grunnlag, søknadInternDokumentId = InternDokumentId(UUID.randomUUID()))))
-        assertFalse(grunnlag.kanGjenbrukesFor(lagBehov(grunnlag, søknadInternDokumentId = null)))
+        assertFalse(
+            grunnlag.kanGjenbrukesFor(
+                lagBehov(
+                    grunnlag,
+                    arbeidsgivere = listOf(Sykepengegrunnlagsbehov.Arbeidsgiver(A1, Inntektskilde.A_ORDNINGEN, null)),
+                    søknadInternDokumentId = null,
+                ),
+            ),
+        )
     }
 
     @Test

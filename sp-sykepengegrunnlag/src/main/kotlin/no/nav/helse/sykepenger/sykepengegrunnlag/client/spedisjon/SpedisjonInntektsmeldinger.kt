@@ -3,6 +3,7 @@ package no.nav.helse.sykepenger.sykepengegrunnlag.client.spedisjon
 import com.github.navikt.tbd_libs.result_object.getOrThrow
 import com.github.navikt.tbd_libs.spedisjon.HentMeldingResponse
 import com.github.navikt.tbd_libs.spedisjon.SpedisjonClient
+import no.nav.helse.sykepenger.sykepengegrunnlag.application.Inntektsmeldinger
 import no.nav.helse.sykepenger.sykepengegrunnlag.domain.Inntektsmelding
 import no.nav.helse.sykepenger.sykepengegrunnlag.domain.InntektsmeldingId
 import no.nav.helse.sykepenger.sykepengegrunnlag.domain.InternDokumentId
@@ -14,10 +15,10 @@ import java.time.LocalDateTime
 import java.time.ZoneId
 import java.util.UUID
 
-internal class Inntektsmeldinger(
+internal class SpedisjonInntektsmeldinger(
     private val spedisjonClient: SpedisjonClient,
-) {
-    fun hent(internDokumentIder: List<InternDokumentId>): List<Inntektsmelding> {
+) : Inntektsmeldinger {
+    override fun hent(internDokumentIder: List<InternDokumentId>): List<Inntektsmelding> {
         val uuider = internDokumentIder.map { it.uuid }
         val meldinger = spedisjonClient.hentMeldinger(uuider).getOrThrow().meldinger
         val hentet = Instant.now()

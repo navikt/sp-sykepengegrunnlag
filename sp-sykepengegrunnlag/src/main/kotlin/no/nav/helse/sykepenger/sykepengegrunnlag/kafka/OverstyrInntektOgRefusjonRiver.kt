@@ -62,9 +62,10 @@ internal class OverstyrInntektOgRefusjonRiver(
 
         medMdc(MdcKey.IDENTITETSNUMMER to fødselsnummer.verdi) {
             try {
-                sykepengegrunnlagsendring.endre(fødselsnummer, skjæringstidspunkt, Opphav.OVERSTYRING_INNTEKT, context, meterRegistry) { forrige ->
-                    forrige.overstyrInntekt(overstyringId, overstyringer)
-                }
+                sykepengegrunnlagsendring
+                    .endre(fødselsnummer, skjæringstidspunkt, Opphav.OVERSTYRING_INNTEKT) { forrige ->
+                        forrige.overstyrInntekt(overstyringId, overstyringer)
+                    }.publiser(context, meterRegistry)
             } catch (ex: Exception) {
                 loggError(
                     "Feil under overstyring av inntekt i sykepengegrunnlaget",

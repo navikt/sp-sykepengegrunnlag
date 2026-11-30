@@ -2,6 +2,7 @@ package no.nav.helse.sykepenger.sykepengegrunnlag.client.spedisjon
 
 import com.github.navikt.tbd_libs.result_object.getOrThrow
 import com.github.navikt.tbd_libs.spedisjon.SpedisjonClient
+import no.nav.helse.sykepenger.sykepengegrunnlag.application.Søknader
 import no.nav.helse.sykepenger.sykepengegrunnlag.domain.InternDokumentId
 import no.nav.helse.sykepenger.sykepengegrunnlag.domain.PensjonsgivendeInntekt
 import no.nav.helse.sykepenger.sykepengegrunnlag.domain.Søknad
@@ -11,10 +12,10 @@ import tools.jackson.module.kotlin.jacksonObjectMapper
 import java.time.Instant
 import java.util.UUID
 
-internal class Søknader(
+internal class SpedisjonSøknader(
     private val spedisjonClient: SpedisjonClient,
-) {
-    fun hent(internDokumentId: InternDokumentId): Søknad {
+) : Søknader {
+    override fun hent(internDokumentId: InternDokumentId): Søknad {
         val melding =
             spedisjonClient
                 .hentMeldinger(listOf(internDokumentId.uuid))

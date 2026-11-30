@@ -16,11 +16,13 @@ import io.ktor.server.application.ApplicationStopped
 import no.nav.helse.rapids_rivers.RapidApplication
 import no.nav.helse.sykepenger.sykepengegrunnlag.api.configureRestApi
 import no.nav.helse.sykepenger.sykepengegrunnlag.application.Sykepengegrunnlagsendring
+import no.nav.helse.sykepenger.sykepengegrunnlag.application.Sykepengegrunnlagsfastsettelse
 import no.nav.helse.sykepenger.sykepengegrunnlag.client.inntektskomponenten.InntektskomponentenClient
 import no.nav.helse.sykepenger.sykepengegrunnlag.client.rettighetskategori.RettighetskategoriClient
-import no.nav.helse.sykepenger.sykepengegrunnlag.client.spedisjon.Inntektsmeldinger
-import no.nav.helse.sykepenger.sykepengegrunnlag.client.spedisjon.Søknader
+import no.nav.helse.sykepenger.sykepengegrunnlag.client.spedisjon.SpedisjonInntektsmeldinger
+import no.nav.helse.sykepenger.sykepengegrunnlag.client.spedisjon.SpedisjonSøknader
 import no.nav.helse.sykepenger.sykepengegrunnlag.db.PgSykepengegrunnlagshistorikk
+import no.nav.helse.sykepenger.sykepengegrunnlag.db.PgTransaksjonProvider
 import no.nav.helse.sykepenger.sykepengegrunnlag.kafka.GrunnbeløpsreguleringRiver
 import no.nav.helse.sykepenger.sykepengegrunnlag.kafka.OverstyrArbeidsforholdRiver
 import no.nav.helse.sykepenger.sykepengegrunnlag.kafka.OverstyrInntektOgRefusjonRiver
@@ -115,11 +117,22 @@ internal fun RapidsConnection.registrerRivers(
     rettighetskategoriClient: RettighetskategoriClient,
     inntektskomponentenClient: InntektskomponentenClient,
 ) {
-    SykepengegrunnlagRiver(this, Inntektsmeldinger(spedisjonClient), Søknader(spedisjonClient), rettighetskategoriClient, inntektskomponentenClient, dataSource)
+    val transaksjoner = PgTransaksjonProvider(dataSource)
+    SykepengegrunnlagRiver(
+        this,
+        Sykepengegrunnlagsfastsettelse(
+            transaksjoner = transaksjoner,
+            rettighetskategorier = rettighetskategoriClient,
+            inntektsmeldinger = SpedisjonInntektsmeldinger(spedisjonClient),
+            søknader = SpedisjonSøknader(spedisjonClient),
+            aOrdningen = inntektskomponentenClient,
+        ),
+    )
     SykepengegrunnlagResultatRiver(this, dataSource)
     SammenligningRiver(this, dataSource)
-    SkjønnsmessigFastsettelseRiver(this, Sykepengegrunnlagsendring(dataSource))
-    OverstyrInntektOgRefusjonRiver(this, Sykepengegrunnlagsendring(dataSource))
-    OverstyrArbeidsforholdRiver(this, Sykepengegrunnlagsendring(dataSource))
-    GrunnbeløpsreguleringRiver(this, Sykepengegrunnlagsendring(dataSource))
+    val endring = Sykepengegrunnlagsendring(transaksjoner)
+    SkjønnsmessigFastsettelseRiver(this, endring)
+    OverstyrInntektOgRefusjonRiver(this, endring)
+    OverstyrArbeidsforholdRiver(this, endring)
+    GrunnbeløpsreguleringRiver(this, endring)
 }
