@@ -237,6 +237,9 @@ internal data class Arbeidsgiverinntekt(
                 oppslag.inntekter
                     .filter { it.virksomhet == orgnummer.verdi }
                     .map { it.skatteopplysning }
+                    // Som `SkatteopplysningerForSykepengegrunnlag.treMånederFørSkjæringstidspunkt` i Spleis, slik at et oppslag med flere
+                    // måneder enn beregningsperioden ikke endrer grunnlaget eller inntektene det bygger på.
+                    .filter { it.måned in oppslag.måneder }
             val sum = skatteopplysninger.fold(BigDecimal.ZERO) { sum, opplysning -> sum + opplysning.beløp }
             // Regnes som Skatteopplysning.omregnetÅrsinntekt i Spleis, slik at grunnlaget blir likt:
             // - Summen deles alltid på tre, også når a-ordningen mangler inntekt for noen av månedene. Et kortere tidsrom

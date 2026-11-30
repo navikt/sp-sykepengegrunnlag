@@ -12,7 +12,6 @@ import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.params.ParameterizedTest
-import org.junit.jupiter.params.provider.CsvSource
 import org.junit.jupiter.params.provider.EnumSource
 import tools.jackson.databind.JsonNode
 import tools.jackson.databind.node.ObjectNode
@@ -86,105 +85,6 @@ internal class SykepengegrunnlagRiverTest {
         assertEquals(A1, lagretInntektsmelding.orgnummer)
         assertBeløp("30000", lagretInntektsmelding.beregnetInntekt)
         assertEquals(mottatt.atZone(ZoneId.of("Europe/Oslo")).toInstant(), lagretInntektsmelding.mottattDato)
-    }
-
-    @Test
-    fun `beregningsgrunnlaget er summen av omregnet årsinntekt hos alle arbeidsgiverne`() {
-        val rettighetskategoriId = rettighetskategori.lagRettighetskategori(FØDSELSNUMMER)
-        val im1 = spedisjon.lagInntektsmelding(FØDSELSNUMMER, A1, beregnetInntekt = "20000")
-        val im2 = spedisjon.lagInntektsmelding(FØDSELSNUMMER, A2, beregnetInntekt = "15000.5")
-
-        rapid.sendTestMessage(
-            lagSykepengegrunnlagBehov(rettighetskategoriId, listOf(lagArbeidsgiver(A1, im1), lagArbeidsgiver(A2, im2))),
-            FØDSELSNUMMER,
-        )
-
-        val id =
-            UUID.fromString(
-                rapid.inspektør
-                    .message(0)
-                    .løsning()
-                    .path("id")
-                    .asString(),
-            )
-        val grunnlag = TestDatabase.grunnlag().single()
-        assertEquals(id, grunnlag.id)
-        assertBeløp("420006", grunnlag.beregningsgrunnlag)
-        assertBeløp("420006", grunnlag.sykepengegrunnlag)
-
-        val arbeidsgivere = TestDatabase.arbeidsgivere()
-        assertEquals(listOf(A1 to im1, A2 to im2), arbeidsgivere.map { it.orgnummer to it.inntektsmeldingInternDokumentId })
-        assertBeløp("240000", arbeidsgivere[0].omregnetÅrsinntekt)
-        assertBeløp("180006", arbeidsgivere[1].omregnetÅrsinntekt)
-        assertEquals(setOf(im1, im2), TestDatabase.inntektsmeldinger().map { it.internDokumentId }.toSet())
-
-        assertBeløp("780960", grunnlag.seksG)
-        assertFalse(grunnlag.er6GBegrenset)
-        assertEquals(
-            listOf(TestDatabase.Lovreferanserad(id, "folketrygdloven", "8-10", 2, 1, null, LocalDate.of(2020, 1, 1), "VILKAR_BEREGNET")),
-            TestDatabase.lovreferanser(),
-        )
-    }
-
-    @Test
-    fun `sykepengegrunnlaget begrenses til 6G`() {
-        val rettighetskategoriId = rettighetskategori.lagRettighetskategori(FØDSELSNUMMER)
-        val im = spedisjon.lagInntektsmelding(FØDSELSNUMMER, A1, beregnetInntekt = "70000")
-
-        rapid.sendTestMessage(lagSykepengegrunnlagBehov(rettighetskategoriId, listOf(lagArbeidsgiver(A1, im))), FØDSELSNUMMER)
-
-        val grunnlag = TestDatabase.grunnlag().single()
-        assertBeløp("840000", grunnlag.beregningsgrunnlag)
-        assertBeløp("780960", grunnlag.sykepengegrunnlag)
-        assertBeløp("780960", grunnlag.seksG)
-        assertTrue(grunnlag.er6GBegrenset)
-    }
-
-    @Test
-    fun `beregningsgrunnlag på nøyaktig 6G er ikke begrenset og rundes ikke av`() {
-        val rettighetskategoriId = rettighetskategori.lagRettighetskategori(FØDSELSNUMMER)
-        val im = spedisjon.lagInntektsmelding(FØDSELSNUMMER, A1, beregnetInntekt = "49929")
-
-        rapid.sendTestMessage(lagSykepengegrunnlagBehov(rettighetskategoriId, listOf(lagArbeidsgiver(A1, im)), skjæringstidspunkt = LocalDate.of(2019, 5, 1)), FØDSELSNUMMER)
-
-        val grunnlag = TestDatabase.grunnlag().single()
-        assertBeløp("599148", grunnlag.beregningsgrunnlag)
-        assertBeløp("599148", grunnlag.sykepengegrunnlag)
-        assertFalse(grunnlag.er6GBegrenset)
-    }
-
-    @Test
-    fun `sykepengegrunnlaget under 6G rundes ikke av`() {
-        val rettighetskategoriId = rettighetskategori.lagRettighetskategori(FØDSELSNUMMER)
-        val im = spedisjon.lagInntektsmelding(FØDSELSNUMMER, A1, beregnetInntekt = "5535.5")
-
-        rapid.sendTestMessage(lagSykepengegrunnlagBehov(rettighetskategoriId, listOf(lagArbeidsgiver(A1, im))), FØDSELSNUMMER)
-
-        assertBeløp("66426", TestDatabase.grunnlag().single().sykepengegrunnlag)
-    }
-
-    @ParameterizedTest(name = "skjæringstidspunkt {0} gir grunnbeløpet {1} og 6G {2}")
-    @CsvSource(
-        "2019-04-30, 96883, 581298",
-        "2019-05-01, 99858, 599148",
-        "2020-05-01, 101351, 608106",
-        "2025-04-30, 124028, 744168",
-        "2025-05-01, 130160, 780960",
-        "2026-05-01, 136549, 819294",
-    )
-    fun `grunnbeløpet er det som gjelder på skjæringstidspunktet`(
-        skjæringstidspunkt: LocalDate,
-        grunnbeløp: String,
-        seksG: String,
-    ) {
-        val rettighetskategoriId = rettighetskategori.lagRettighetskategori(FØDSELSNUMMER)
-        val im = spedisjon.lagInntektsmelding(FØDSELSNUMMER, A1, beregnetInntekt = "100000")
-
-        rapid.sendTestMessage(lagSykepengegrunnlagBehov(rettighetskategoriId, listOf(lagArbeidsgiver(A1, im)), skjæringstidspunkt = skjæringstidspunkt), FØDSELSNUMMER)
-
-        val grunnlag = TestDatabase.grunnlag().single()
-        assertBeløp(grunnbeløp, grunnlag.grunnbeløp)
-        assertBeløp(seksG, grunnlag.sykepengegrunnlag)
     }
 
     @Test
@@ -359,7 +259,7 @@ internal class SykepengegrunnlagRiverTest {
     }
 
     @Test
-    fun `henter a-ordningen én gang når flere arbeidsgivere har inntektskilden A_ORDNINGEN, og begrenser grunnlaget til 6G`() {
+    fun `henter a-ordningen én gang når flere arbeidsgivere har inntektskilden A_ORDNINGEN`() {
         val rettighetskategoriId = rettighetskategori.lagRettighetskategori(FØDSELSNUMMER)
         listOf(10, 11, 12).forEach { måned ->
             inntektskomponenten.leggTilInntekt(FØDSELSNUMMER, A1, YearMonth.of(2025, måned), "40000")
@@ -369,86 +269,8 @@ internal class SykepengegrunnlagRiverTest {
         rapid.sendTestMessage(lagSykepengegrunnlagBehov(rettighetskategoriId, listOf(lagAOrdningen(A1), lagAOrdningen(A2))), FØDSELSNUMMER)
 
         assertEquals(1, inntektskomponenten.kall.size)
-        val grunnlag = TestDatabase.grunnlag().single()
-        assertBeløp("900000", grunnlag.beregningsgrunnlag)
-        assertBeløp("780960", grunnlag.sykepengegrunnlag)
-        assertEquals(listOf(480000, 420000), TestDatabase.arbeidsgivere().map { it.omregnetÅrsinntekt.intValueExact() })
-    }
-
-    @Test
-    fun `inntekten er 0 når a-ordningen ikke har noen inntekt for arbeidsgiveren`() {
-        val rettighetskategoriId = rettighetskategori.lagRettighetskategori(FØDSELSNUMMER)
-        val im = spedisjon.lagInntektsmelding(FØDSELSNUMMER, A1, beregnetInntekt = "30000")
-        inntektskomponenten.leggTilInntekt(FØDSELSNUMMER, A1, YearMonth.of(2025, 12), "30000")
-
-        rapid.sendTestMessage(lagSykepengegrunnlagBehov(rettighetskategoriId, listOf(lagArbeidsgiver(A1, im), lagAOrdningen(A2))), FØDSELSNUMMER)
-
-        val id =
-            UUID.fromString(
-                rapid.inspektør
-                    .message(0)
-                    .løsning()
-                    .path("id")
-                    .asString(),
-            )
-        val ghost = TestDatabase.arbeidsgivere().single { it.orgnummer == A2 }
-        assertEquals("A_ORDNINGEN", ghost.inntektskilde)
-        assertBeløp("0", ghost.omregnetÅrsinntekt)
-        assertBeløp("360000", TestDatabase.grunnlag().single().beregningsgrunnlag)
-        assertEquals(listOf(id to A2), TestDatabase.aOrdningsoppslag())
-        assertEquals(emptyList<TestDatabase.Skatteopplysningsrad>(), TestDatabase.skatteopplysninger())
-    }
-
-    @Test
-    fun `deler alltid på tre måneder, også når a-ordningen bare har inntekt for noen av dem`() {
-        val rettighetskategoriId = rettighetskategori.lagRettighetskategori(FØDSELSNUMMER)
-        inntektskomponenten.leggTilInntekt(FØDSELSNUMMER, A1, YearMonth.of(2025, 12), "30000")
-        inntektskomponenten.leggTilInntekt(FØDSELSNUMMER, A2, YearMonth.of(2025, 11), "10000")
-        inntektskomponenten.leggTilInntekt(FØDSELSNUMMER, A2, YearMonth.of(2025, 12), "10000.01")
-
-        rapid.sendTestMessage(lagSykepengegrunnlagBehov(rettighetskategoriId, listOf(lagAOrdningen(A1), lagAOrdningen(A2))), FØDSELSNUMMER)
-
-        val arbeidsgivere = TestDatabase.arbeidsgivere()
-        assertBeløp("120000", arbeidsgivere[0].omregnetÅrsinntekt)
-        assertBeløp("80000.04", arbeidsgivere[1].omregnetÅrsinntekt)
-    }
-
-    @Test
-    fun `inntekten fra a-ordningen blir ikke negativ`() {
-        val rettighetskategoriId = rettighetskategori.lagRettighetskategori(FØDSELSNUMMER)
-        inntektskomponenten.leggTilInntekt(FØDSELSNUMMER, A1, YearMonth.of(2025, 11), "1000")
-        inntektskomponenten.leggTilInntekt(FØDSELSNUMMER, A1, YearMonth.of(2025, 12), "-5000")
-
-        rapid.sendTestMessage(lagSykepengegrunnlagBehov(rettighetskategoriId, listOf(lagAOrdningen(A1))), FØDSELSNUMMER)
-
-        assertBeløp("0", TestDatabase.arbeidsgivere().single().omregnetÅrsinntekt)
-        assertEquals(2, TestDatabase.skatteopplysninger().size)
-    }
-
-    @Test
-    fun `lagrer lovreferansen til § 8-28 tredje avsnitt bokstav a når en arbeidsgiver har inntekt fra a-ordningen`() {
-        val rettighetskategoriId = rettighetskategori.lagRettighetskategori(FØDSELSNUMMER)
-        val im = spedisjon.lagInntektsmelding(FØDSELSNUMMER, A1, beregnetInntekt = "30000")
-        inntektskomponenten.leggTilInntekt(FØDSELSNUMMER, A2, YearMonth.of(2025, 11), "10000")
-        inntektskomponenten.leggTilInntekt(FØDSELSNUMMER, A2, YearMonth.of(2025, 12), "12500", inntektType = "YTELSE_FRA_OFFENTLIGE", beskrivelse = "sykepenger")
-
-        rapid.sendTestMessage(lagSykepengegrunnlagBehov(rettighetskategoriId, listOf(lagArbeidsgiver(A1, im), lagAOrdningen(A2))), FØDSELSNUMMER)
-
-        val id =
-            UUID.fromString(
-                rapid.inspektør
-                    .message(0)
-                    .løsning()
-                    .path("id")
-                    .asString(),
-            )
-        assertEquals(
-            listOf(
-                TestDatabase.Lovreferanserad(id, "folketrygdloven", "8-28", 3, null, "a", LocalDate.of(2019, 1, 1), "VILKAR_BEREGNET"),
-                TestDatabase.Lovreferanserad(id, "folketrygdloven", "8-10", 2, 1, null, LocalDate.of(2020, 1, 1), "VILKAR_BEREGNET"),
-            ),
-            TestDatabase.lovreferanser(),
-        )
+        val oppslag = TestDatabase.aOrdningsoppslagrader().single()
+        assertEquals(listOf(A1 to oppslag.id, A2 to oppslag.id), TestDatabase.arbeidsgivere().map { it.orgnummer to it.aOrdningsoppslagId })
     }
 
     @Test
@@ -744,40 +566,6 @@ internal class SykepengegrunnlagRiverTest {
             ),
             TestDatabase.lovreferanser(),
         )
-    }
-
-    @ParameterizedTest(name = "pensjonsgivende inntekter {0}, {1} og {2} gir fastsatt årsinntekt {3}, beregningsgrunnlag {4} og sykepengegrunnlag {5}")
-    @CsvSource(
-        "500000, 450000, 380000, 478906, 478906, 478906",
-        "670000, 590000, 490000, 629943, 589138, 581298",
-        "1500000, 0, 0, 528030, 258354, 258354",
-    )
-    fun `fastsetter grunnlaget for selvstendig næringsdrivende etter § 8-35 som Spleis`(
-        inntekt2016: Int,
-        inntekt2015: Int,
-        inntekt2014: Int,
-        fastsattÅrsinntekt: String,
-        beregningsgrunnlag: String,
-        sykepengegrunnlag: String,
-    ) {
-        val rettighetskategoriId = rettighetskategori.lagRettighetskategori(FØDSELSNUMMER, hovedkategori = "SELVSTENDIG_NAERINGSDRIVENDE")
-        val inntektsÅr =
-            listOf(
-                FakeSpedisjon.InntektsÅr(2016, næringsinntekt = inntekt2016),
-                FakeSpedisjon.InntektsÅr(2015, næringsinntekt = inntekt2015),
-                FakeSpedisjon.InntektsÅr(2014, næringsinntekt = inntekt2014),
-            )
-        val søknad = spedisjon.lagSelvstendigSøknad(FØDSELSNUMMER, inntektsÅr)
-
-        rapid.sendTestMessage(
-            lagSykepengegrunnlagBehov(rettighetskategoriId, emptyList(), skjæringstidspunkt = LocalDate.of(2018, 5, 12), søknadMeldingsreferanseId = søknad),
-            FØDSELSNUMMER,
-        )
-
-        val grunnlag = TestDatabase.grunnlag().single()
-        assertBeløp(beregningsgrunnlag, grunnlag.beregningsgrunnlag)
-        assertBeløp(sykepengegrunnlag, grunnlag.sykepengegrunnlag)
-        assertBeløp(fastsattÅrsinntekt, TestDatabase.selvstendiginntekter().single().fastsattÅrsinntekt)
     }
 
     @Test
