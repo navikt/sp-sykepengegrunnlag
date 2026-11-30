@@ -1,13 +1,13 @@
 package no.nav.helse.sykepenger.sykepengegrunnlag.api
 
 import com.fasterxml.jackson.annotation.JsonProperty
-import no.nav.helse.sykepenger.sykepengegrunnlag.Arbeidsgiverinntekt
-import no.nav.helse.sykepenger.sykepengegrunnlag.Inntektskilde
-import no.nav.helse.sykepenger.sykepengegrunnlag.Lovreferanse
-import no.nav.helse.sykepenger.sykepengegrunnlag.Opphav
-import no.nav.helse.sykepenger.sykepengegrunnlag.Selvstendiginntekt
-import no.nav.helse.sykepenger.sykepengegrunnlag.Skatteopplysning
-import no.nav.helse.sykepenger.sykepengegrunnlag.Sykepengegrunnlag
+import no.nav.helse.sykepenger.sykepengegrunnlag.domain.Arbeidsgiverinntekt
+import no.nav.helse.sykepenger.sykepengegrunnlag.domain.Inntektskilde
+import no.nav.helse.sykepenger.sykepengegrunnlag.domain.Lovreferanse
+import no.nav.helse.sykepenger.sykepengegrunnlag.domain.Opphav
+import no.nav.helse.sykepenger.sykepengegrunnlag.domain.Selvstendiginntekt
+import no.nav.helse.sykepenger.sykepengegrunnlag.domain.Skatteopplysning
+import no.nav.helse.sykepenger.sykepengegrunnlag.domain.Sykepengegrunnlag
 import java.math.BigDecimal
 import java.time.Instant
 import java.time.LocalDate

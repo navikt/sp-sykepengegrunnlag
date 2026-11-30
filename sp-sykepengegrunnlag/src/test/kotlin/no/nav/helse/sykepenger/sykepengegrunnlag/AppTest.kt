@@ -3,6 +3,9 @@ package no.nav.helse.sykepenger.sykepengegrunnlag
 import com.github.navikt.tbd_libs.kafka.Config
 import no.nav.helse.sykepenger.sykepengegrunnlag.api.FakePersonProvider
 import no.nav.helse.sykepenger.sykepengegrunnlag.api.FakeTilgangskontroll
+import no.nav.helse.sykepenger.sykepengegrunnlag.client.inntektskomponenten.FakeInntektskomponenten
+import no.nav.helse.sykepenger.sykepengegrunnlag.client.rettighetskategori.FakeRettighetskategori
+import no.nav.helse.sykepenger.sykepengegrunnlag.client.spedisjon.FakeSpedisjon
 import no.nav.sykepenger.libs.kafka.test.TestKafka
 import org.apache.kafka.clients.CommonClientConfigs.BOOTSTRAP_SERVERS_CONFIG
 import org.apache.kafka.clients.CommonClientConfigs.SECURITY_PROTOCOL_CONFIG

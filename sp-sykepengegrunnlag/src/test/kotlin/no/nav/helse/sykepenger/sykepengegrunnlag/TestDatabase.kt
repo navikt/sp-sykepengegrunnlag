@@ -2,6 +2,7 @@ package no.nav.helse.sykepenger.sykepengegrunnlag
 
 import kotliquery.queryOf
 import kotliquery.sessionOf
+import no.nav.helse.sykepenger.sykepengegrunnlag.domain.Opphav
 import org.intellij.lang.annotations.Language
 import java.math.BigDecimal
 import java.time.Instant

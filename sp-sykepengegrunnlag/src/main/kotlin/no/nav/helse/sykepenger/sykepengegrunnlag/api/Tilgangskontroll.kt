@@ -8,7 +8,7 @@ import com.github.navikt.tbd_libs.populasjonstilgang.api.TilgangskontrollResulta
 import io.ktor.http.HttpStatusCode
 import io.ktor.server.application.ApplicationCall
 import io.ktor.server.auth.principal
-import no.nav.helse.sykepenger.sykepengegrunnlag.Identitetsnummer
+import no.nav.helse.sykepenger.sykepengegrunnlag.domain.Identitetsnummer
 import no.nav.sykepenger.libs.ktor.auth.SaksbehandlerPrincipal
 import no.nav.sykepenger.libs.ktor.auth.Tilgang
 import no.nav.sykepenger.libs.logging.navngittLogger
