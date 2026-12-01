@@ -307,6 +307,7 @@ internal class Sykepengegrunnlagsbehov(
 
 internal enum class Opphav {
     VILKÅRSPRØVING,
+    KORRIGERT_INNTEKTSMELDING,
     OVERSTYRING_INNTEKT,
     OVERSTYRING_ARBEIDSFORHOLD,
     SKJØNNSFASTSETTELSE,
@@ -450,6 +451,36 @@ internal class Sykepengegrunnlag private constructor(
             selvstendig = selvstendig?.let { Selvstendiginntekt.fastsett(it.søknad, anvendtGrunnbeløp = nyttGrunnbeløp) },
             grunnbeløp = nyttGrunnbeløp,
             seksG = nySeksG,
+        )
+    }
+
+    /**
+     * Kopiert fra `ArbeidsgiverInntektsopplysning.håndterArbeidstakerFaktaavklartInntekt` i Spleis. Spleis sender `korrigert_inntektsmelding`
+     * uten å sammenligne beløpet, så vi avgjør selv ut fra det nyeste grunnlaget om kilden eller beløpet er endret. Beløpet sammenlignes med
+     * korrigert inntekt hvis den finnes, ellers med omregnet årsinntekt. Kilden i det nye grunnlaget blir alltid inntektsmeldingen.
+     * Utfallet avhenger av kilden arbeidsgiveren har i grunnlaget vi allerede har:
+     * - Samme beløp, og kilden i grunnlaget vi har er a-ordningen: kilden byttes til inntektsmeldingen. Korrigert inntekt nullstilles,
+     *   og skjønnsfastsettelsen beholdes.
+     * - Samme beløp, og kilden i grunnlaget vi har er allerede inntektsmeldingen: ikke noe nytt grunnlag.
+     * - Nytt beløp, uansett kilde: inntekten byttes. Korrigert inntekt nullstilles, og skjønnsfastsettelsen nullstilles for alle,
+     *   fordi den gjelder hele grunnlaget.
+     * Spleis sender ikke eventen for arbeidsgivere som ikke er med i grunnlaget eller er deaktivert, og kommer den likevel, ignoreres den.
+     * Lovreferansene beholdes fra forrige grunnlag, som ved de andre endringene (navikt/sas-issues#500).
+     */
+    fun korrigerInntektsmelding(inntektsmelding: Inntektsmelding): Sykepengegrunnlag? {
+        val fraInntektsmelding = Arbeidsgiverinntekt.fraInntektsmelding(inntektsmelding)
+        val gjeldende = aktiveArbeidsgivere.singleOrNull { it.orgnummer == inntektsmelding.orgnummer } ?: return null
+        val nyttBeløp = fraInntektsmelding.omregnetÅrsinntekt.compareTo(gjeldende.overstyrtEllerOmregnetÅrsinntekt) != 0
+        if (!nyttBeløp && gjeldende.inntektskilde == Inntektskilde.INNTEKTSMELDING) return null
+        return endre(
+            opphav = Opphav.KORRIGERT_INNTEKTSMELDING,
+            manuellVurdering = false,
+            arbeidsgivere =
+                arbeidsgivere.map {
+                    val skjønnsfastsatt = if (nyttBeløp) null else it.skjønnsfastsatt
+                    if (it.orgnummer != inntektsmelding.orgnummer) return@map it.copy(skjønnsfastsatt = skjønnsfastsatt)
+                    fraInntektsmelding.copy(skjønnsfastsatt = skjønnsfastsatt)
+                },
         )
     }
 

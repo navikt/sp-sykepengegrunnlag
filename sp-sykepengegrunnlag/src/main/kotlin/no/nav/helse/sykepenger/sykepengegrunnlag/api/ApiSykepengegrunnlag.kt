@@ -33,7 +33,7 @@ internal data class ApiSykepengegrunnlag(
     val lovreferanser: List<ApiLovreferanse>,
 )
 
-internal enum class ApiOpphav { VILKARSPROVING, OVERSTYRING_INNTEKT, OVERSTYRING_ARBEIDSFORHOLD, SKJONNSFASTSETTELSE, GRUNNBELOPSREGULERING, BACKFILL_SPLEIS, BACKFILL_INFOTRYGD }
+internal enum class ApiOpphav { VILKARSPROVING, KORRIGERT_INNTEKTSMELDING, OVERSTYRING_INNTEKT, OVERSTYRING_ARBEIDSFORHOLD, SKJONNSFASTSETTELSE, GRUNNBELOPSREGULERING, BACKFILL_SPLEIS, BACKFILL_INFOTRYGD }
 
 internal data class ApiArbeidsgiverinntekt(
     val orgnummer: String,
@@ -124,6 +124,7 @@ private fun Sykepengegrunnlag.tilApi() =
 private fun Opphav.tilApi() =
     when (this) {
         Opphav.VILKÅRSPRØVING -> ApiOpphav.VILKARSPROVING
+        Opphav.KORRIGERT_INNTEKTSMELDING -> ApiOpphav.KORRIGERT_INNTEKTSMELDING
         Opphav.OVERSTYRING_INNTEKT -> ApiOpphav.OVERSTYRING_INNTEKT
         Opphav.OVERSTYRING_ARBEIDSFORHOLD -> ApiOpphav.OVERSTYRING_ARBEIDSFORHOLD
         Opphav.SKJØNNSFASTSETTELSE -> ApiOpphav.SKJONNSFASTSETTELSE

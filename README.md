@@ -15,7 +15,7 @@ Speil viser alle grunnlagene for et skjæringstidspunkt i utviklerfanen. Kallet 
 ## Integrasjoner
 
 - **Mottar** behovene `Sykepengegrunnlag` fra Spleis og `SykepengegrunnlagResultat` på rapiden.
-- **Mottar** skjønnsfastsettelser og overstyringer av inntekt og arbeidsforhold fra Spesialist, og grunnbeløpsreguleringer fra spregulering.
+- **Mottar** korrigerte inntektsmeldinger fra Spleis, skjønnsfastsettelser og overstyringer av inntekt og arbeidsforhold fra Spesialist, og grunnbeløpsreguleringer fra spregulering.
 - **Mottar** godkjenningsbehovet fra Spleis for å sammenligne grunnlagene.
 - **Henter** inntektsmeldinger og søknader fra Spedisjon, inntekter fra a-ordningen fra inntektskomponenten og rettighetskategorien fra sp-rettighetskategori.
 - **Henter** tilgangen til personen fra tilgangsmaskinen.

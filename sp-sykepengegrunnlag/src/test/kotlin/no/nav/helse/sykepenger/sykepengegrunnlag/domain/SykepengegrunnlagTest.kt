@@ -794,6 +794,90 @@ internal class SykepengegrunnlagTest {
         assertBeløp("24000", arbeidsgiver.omregnetÅrsinntekt)
     }
 
+    @Test
+    fun `korrigert inntektsmelding med nytt beløp gir et nytt grunnlag med inntekten fra inntektsmeldingen`() {
+        val forrige = lagGrunnlag(lagArbeidsgiverinntekt(A1, månedlig = "25000"), lagArbeidsgiverinntekt(A2, månedlig = "20000"))
+        val inntektsmelding = lagInntektsmelding(A1, månedlig = "27500")
+
+        val nytt = checkNotNull(forrige.korrigerInntektsmelding(inntektsmelding))
+
+        assertNotEquals(forrige.id, nytt.id)
+        assertEquals(Opphav.KORRIGERT_INNTEKTSMELDING, nytt.opphav)
+        val a1 = nytt.arbeidsgivere.single { it.orgnummer == A1 }
+        assertEquals(Inntektskilde.INNTEKTSMELDING, a1.inntektskilde)
+        assertEquals(inntektsmelding.internDokumentId, a1.inntektsmeldingInternDokumentId)
+        assertBeløp("330000", a1.omregnetÅrsinntekt)
+        assertEquals(forrige.arbeidsgivere.single { it.orgnummer == A2 }, nytt.arbeidsgivere.single { it.orgnummer == A2 })
+        assertBeløp("570000", nytt.beregningsgrunnlag)
+        assertEquals(
+            listOf(
+                EndretSykepengegrunnlag(
+                    fødselsnummer = FØDSELSNUMMER,
+                    skjæringstidspunkt = SKJÆRINGSTIDSPUNKT,
+                    sykepengegrunnlagId = nytt.id,
+                    forrigeSykepengegrunnlagId = forrige.id,
+                    opphav = Opphav.KORRIGERT_INNTEKTSMELDING,
+                    manuellVurdering = false,
+                ),
+            ),
+            nytt.hendelser,
+        )
+    }
+
+    @Test
+    fun `korrigert inntektsmelding med samme beløp som a-ordningen bytter kilde, nullstiller korrigert inntekt og beholder skjønnsfastsettelsen`() {
+        val fraAOrdningen = Arbeidsgiverinntekt.fraAOrdningen(A1, lagAOrdningsoppslag(listOf(lagAOrdningsinntekt(A1, beløp = "90000"))))
+        val forrige =
+            checkNotNull(
+                lagGrunnlag(fraAOrdningen, lagArbeidsgiverinntekt(A2, månedlig = "20000"))
+                    .overstyrInntekt(OVERSTYRING_ID, listOf(lagInntektsoverstyring(A1, "396000"))),
+            ).skjønnsfastsett(SKJØNNSFASTSETTELSE_ID, listOf(lagSkjønnsfastsettelse(A1, "400000"), lagSkjønnsfastsettelse(A2, "250000")))
+        val inntektsmelding = lagInntektsmelding(A1, månedlig = "33000")
+
+        val nytt = checkNotNull(forrige.korrigerInntektsmelding(inntektsmelding))
+
+        val a1 = nytt.arbeidsgivere.single { it.orgnummer == A1 }
+        assertEquals(Inntektskilde.INNTEKTSMELDING, a1.inntektskilde)
+        assertEquals(null, a1.overstyrtInntekt)
+        assertBeløp("396000", a1.omregnetÅrsinntekt)
+        assertEquals(listOf(Skjønnsfastsatt(SKJØNNSFASTSETTELSE_ID, BigDecimal("400000")), Skjønnsfastsatt(SKJØNNSFASTSETTELSE_ID, BigDecimal("250000"))), nytt.arbeidsgivere.map { it.skjønnsfastsatt })
+        assertBeløp("650000", nytt.beregningsgrunnlag)
+    }
+
+    @Test
+    fun `korrigert inntektsmelding med nytt beløp nullstiller korrigert inntekt og skjønnsfastsettelsen for alle`() {
+        val forrige =
+            checkNotNull(
+                lagGrunnlag(lagArbeidsgiverinntekt(A1, månedlig = "25000"), lagArbeidsgiverinntekt(A2, månedlig = "20000"))
+                    .overstyrInntekt(OVERSTYRING_ID, listOf(lagInntektsoverstyring(A1, "330000"))),
+            ).skjønnsfastsett(SKJØNNSFASTSETTELSE_ID, listOf(lagSkjønnsfastsettelse(A1, "400000"), lagSkjønnsfastsettelse(A2, "250000")))
+
+        val nytt = checkNotNull(forrige.korrigerInntektsmelding(lagInntektsmelding(A1, månedlig = "28000")))
+
+        assertEquals(listOf(null, null), nytt.arbeidsgivere.map { it.overstyrtInntekt })
+        assertEquals(listOf(null, null), nytt.arbeidsgivere.map { it.skjønnsfastsatt })
+        assertBeløp("576000", nytt.beregningsgrunnlag)
+    }
+
+    @Test
+    fun `korrigert inntektsmelding med samme beløp når kilden allerede er inntektsmeldingen gir ikke noe nytt grunnlag`() {
+        val forrige = lagGrunnlag(lagArbeidsgiverinntekt(A1, månedlig = "25000"))
+
+        assertEquals(null, forrige.korrigerInntektsmelding(lagInntektsmelding(A1, månedlig = "25000.00")))
+    }
+
+    @Test
+    fun `korrigert inntektsmelding for en arbeidsgiver som ikke er i grunnlaget eller er deaktivert, gir ikke noe nytt grunnlag`() {
+        val forrige =
+            checkNotNull(
+                lagGrunnlag(lagArbeidsgiverinntekt(A1, månedlig = "25000"), lagArbeidsgiverinntekt(A2, månedlig = "20000"))
+                    .overstyrArbeidsforhold(listOf(lagArbeidsforholdoverstyring(A2))),
+            )
+
+        assertEquals(null, forrige.korrigerInntektsmelding(lagInntektsmelding(A2, månedlig = "30000")))
+        assertEquals(null, forrige.korrigerInntektsmelding(lagInntektsmelding(A3, månedlig = "30000")))
+    }
+
     private fun lagAOrdningsoppslag(
         inntekter: List<AOrdningsinntekt> = listOf(lagAOrdningsinntekt()),
         skjæringstidspunkt: LocalDate = SKJÆRINGSTIDSPUNKT,
@@ -891,15 +975,18 @@ internal class SykepengegrunnlagTest {
     private fun lagArbeidsgiverinntekt(
         orgnummer: Organisasjonsnummer,
         månedlig: String,
-    ) = Arbeidsgiverinntekt.fraInntektsmelding(
-        Inntektsmelding(
-            internDokumentId = InternDokumentId(UUID.randomUUID()),
-            inntektsmeldingId = InntektsmeldingId(UUID.randomUUID()),
-            orgnummer = orgnummer,
-            beregnetInntektMånedlig = BigDecimal(månedlig),
-            mottattDato = Instant.now(),
-            hentet = Instant.now(),
-        ),
+    ) = Arbeidsgiverinntekt.fraInntektsmelding(lagInntektsmelding(orgnummer, månedlig))
+
+    private fun lagInntektsmelding(
+        orgnummer: Organisasjonsnummer,
+        månedlig: String,
+    ) = Inntektsmelding(
+        internDokumentId = InternDokumentId(UUID.randomUUID()),
+        inntektsmeldingId = InntektsmeldingId(UUID.randomUUID()),
+        orgnummer = orgnummer,
+        beregnetInntektMånedlig = BigDecimal(månedlig),
+        mottattDato = Instant.now(),
+        hentet = Instant.now(),
     )
 
     private fun lagSkjønnsfastsettelse(

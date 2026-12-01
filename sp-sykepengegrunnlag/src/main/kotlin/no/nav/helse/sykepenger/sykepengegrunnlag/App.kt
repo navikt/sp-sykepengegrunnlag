@@ -24,6 +24,7 @@ import no.nav.helse.sykepenger.sykepengegrunnlag.client.spedisjon.SpedisjonSøkn
 import no.nav.helse.sykepenger.sykepengegrunnlag.db.PgSykepengegrunnlagshistorikk
 import no.nav.helse.sykepenger.sykepengegrunnlag.db.PgTransaksjonProvider
 import no.nav.helse.sykepenger.sykepengegrunnlag.kafka.GrunnbeløpsreguleringRiver
+import no.nav.helse.sykepenger.sykepengegrunnlag.kafka.KorrigertInntektsmeldingRiver
 import no.nav.helse.sykepenger.sykepengegrunnlag.kafka.OverstyrArbeidsforholdRiver
 import no.nav.helse.sykepenger.sykepengegrunnlag.kafka.OverstyrInntektOgRefusjonRiver
 import no.nav.helse.sykepenger.sykepengegrunnlag.kafka.SammenligningRiver
@@ -130,9 +131,10 @@ internal fun RapidsConnection.registrerRivers(
     )
     SykepengegrunnlagResultatRiver(this, dataSource)
     SammenligningRiver(this, dataSource)
-    val endring = Sykepengegrunnlagsendring(transaksjoner)
+    val endring = Sykepengegrunnlagsendring(transaksjoner, SpedisjonInntektsmeldinger(spedisjonClient))
     SkjønnsmessigFastsettelseRiver(this, endring)
     OverstyrInntektOgRefusjonRiver(this, endring)
     OverstyrArbeidsforholdRiver(this, endring)
     GrunnbeløpsreguleringRiver(this, endring)
+    KorrigertInntektsmeldingRiver(this, endring)
 }
