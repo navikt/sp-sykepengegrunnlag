@@ -19,6 +19,7 @@ import org.intellij.lang.annotations.Language
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.assertThrows
 import java.math.BigDecimal
 import java.time.Instant
 import java.time.LocalDate
@@ -41,6 +42,17 @@ internal class SammenligningRiverTest {
         rapid.sendTestMessage(lagGodkjenningsbehov(grunnlag.seksG), FØDSELSNUMMER)
 
         assertEquals(1.0, meterRegistry.counter("sykepengegrunnlag_sammenligning_i_skyggedrift", "utfall", "lik").count())
+    }
+
+    @Test
+    fun `krasjer når godkjenningsbehovet har et ugyldig organisasjonsnummer, slik at det prøves på nytt`() {
+        val grunnlag = lagreGrunnlag()
+
+        assertThrows<IllegalArgumentException> {
+            rapid.sendTestMessage(lagGodkjenningsbehov(grunnlag.seksG, orgnummer = "ikke et orgnummer"), FØDSELSNUMMER)
+        }
+
+        assertEquals(0.0, meterRegistry.find("sykepengegrunnlag_sammenligning_i_skyggedrift").counters().sumOf { it.count() })
     }
 
     private fun lagreGrunnlag(): Sykepengegrunnlag {
@@ -68,8 +80,10 @@ internal class SammenligningRiverTest {
     }
 
     @Language("JSON")
-    private fun lagGodkjenningsbehov(seksG: BigDecimal) =
-        """
+    private fun lagGodkjenningsbehov(
+        seksG: BigDecimal,
+        orgnummer: String = ORGNUMMER,
+    ) = """
         {
           "@event_name": "behov",
           "@id": "${UUID.randomUUID()}",
@@ -83,7 +97,7 @@ internal class SammenligningRiverTest {
               "sykepengegrunnlag": 360000.0,
               "6G": ${seksG.toDouble()},
               "fastsatt": "EtterHovedregel",
-              "arbeidsgivere": [{"arbeidsgiver": "$ORGNUMMER", "omregnetÅrsinntekt": 360000.0, "inntektskilde": "Arbeidsgiver"}]
+              "arbeidsgivere": [{"arbeidsgiver": "$orgnummer", "omregnetÅrsinntekt": 360000.0, "inntektskilde": "Arbeidsgiver"}]
             }
           }
         }

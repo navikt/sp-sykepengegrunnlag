@@ -69,6 +69,7 @@ internal class SammenligningRiver(
                     "vilkårsgrunnlagId" to vilkårsgrunnlagId,
                     "skjæringstidspunkt" to skjæringstidspunkt.toString(),
                 )
+                throw ex
             }
         }
     }

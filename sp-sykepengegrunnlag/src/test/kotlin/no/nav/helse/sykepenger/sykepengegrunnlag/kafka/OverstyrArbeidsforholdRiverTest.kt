@@ -24,6 +24,7 @@ import org.intellij.lang.annotations.Language
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.assertThrows
 import java.math.BigDecimal
 import java.time.Instant
 import java.time.LocalDate
@@ -72,6 +73,18 @@ internal class OverstyrArbeidsforholdRiverTest {
         assertEquals(null, finnNyeste())
         assertEquals(0, rapid.inspektør.size)
         assertEquals(1.0, meterRegistry.counter("sykepengegrunnlag_endring_uten_grunnlag", "opphav", "overstyring_arbeidsforhold").count())
+    }
+
+    @Test
+    fun `krasjer når det lagrede grunnlaget ikke kan leses, slik at overstyringen prøves på nytt`() {
+        val forrige = lagreGrunnlag()
+        TestDatabase.fjernLagretFelt(forrige.id.uuid, "{grunnbeløp}")
+
+        assertThrows<Exception> {
+            rapid.sendTestMessage(lagOverstyring(A2 to true), FØDSELSNUMMER)
+        }
+
+        assertEquals(0, rapid.inspektør.size)
     }
 
     private fun finnNyeste() =

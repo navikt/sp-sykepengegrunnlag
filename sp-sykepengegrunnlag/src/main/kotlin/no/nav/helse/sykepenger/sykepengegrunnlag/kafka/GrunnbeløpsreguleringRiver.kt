@@ -56,6 +56,7 @@ internal class GrunnbeløpsreguleringRiver(
                     ex,
                     "skjæringstidspunkt" to skjæringstidspunkt.toString(),
                 )
+                throw ex
             }
         }
     }

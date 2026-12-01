@@ -58,6 +58,7 @@ internal class KorrigertInntektsmeldingRiver(
                     "inntektsmeldingInternDokumentId" to inntektsmeldingInternDokumentId.uuid.toString(),
                     "skjæringstidspunkt" to skjæringstidspunkt.toString(),
                 )
+                throw ex
             }
         }
     }

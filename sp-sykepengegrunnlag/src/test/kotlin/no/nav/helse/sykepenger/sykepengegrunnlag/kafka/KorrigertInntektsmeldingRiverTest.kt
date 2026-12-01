@@ -25,6 +25,7 @@ import org.intellij.lang.annotations.Language
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.assertThrows
 import java.math.BigDecimal
 import java.time.Instant
 import java.time.LocalDate
@@ -91,6 +92,19 @@ internal class KorrigertInntektsmeldingRiverTest {
         assertEquals(null, finnNyeste())
         assertEquals(0, rapid.inspektør.size)
         assertEquals(1.0, meterRegistry.counter("sykepengegrunnlag_endring_uten_grunnlag", "opphav", "korrigert_inntektsmelding").count())
+    }
+
+    @Test
+    fun `krasjer når inntektsmeldingen gjelder en annen arbeidsgiver enn eventen, slik at den prøves på nytt`() {
+        val forrige = lagreGrunnlag(beregnetInntektMånedlig = "30000")
+        val inntektsmeldingForEnAnnenArbeidsgiver = spedisjon.lagInntektsmelding(FØDSELSNUMMER, lagOrganisasjonsnummer(), beregnetInntekt = "32000")
+
+        assertThrows<IllegalStateException> {
+            rapid.sendTestMessage(lagKorrigertInntektsmelding(inntektsmeldingForEnAnnenArbeidsgiver), FØDSELSNUMMER)
+        }
+
+        assertEquals(forrige.id, finnNyeste()?.id)
+        assertEquals(0, rapid.inspektør.size)
     }
 
     private fun finnNyeste() =

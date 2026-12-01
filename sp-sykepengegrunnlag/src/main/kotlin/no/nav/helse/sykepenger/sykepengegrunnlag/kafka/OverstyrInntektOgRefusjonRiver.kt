@@ -73,6 +73,7 @@ internal class OverstyrInntektOgRefusjonRiver(
                     "overstyringId" to overstyringId.uuid.toString(),
                     "skjæringstidspunkt" to skjæringstidspunkt.toString(),
                 )
+                throw ex
             }
         }
     }

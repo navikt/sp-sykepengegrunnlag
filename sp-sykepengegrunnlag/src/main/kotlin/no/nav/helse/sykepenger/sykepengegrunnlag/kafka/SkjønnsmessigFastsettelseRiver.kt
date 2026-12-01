@@ -70,6 +70,7 @@ internal class SkjønnsmessigFastsettelseRiver(
                     "skjønnsfastsettelseId" to skjønnsfastsettelseId.uuid.toString(),
                     "skjæringstidspunkt" to skjæringstidspunkt.toString(),
                 )
+                throw ex
             }
         }
     }

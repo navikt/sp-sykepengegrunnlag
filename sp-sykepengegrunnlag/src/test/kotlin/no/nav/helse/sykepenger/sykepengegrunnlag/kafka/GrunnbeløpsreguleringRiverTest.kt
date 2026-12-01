@@ -24,6 +24,7 @@ import org.intellij.lang.annotations.Language
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.assertThrows
 import java.math.BigDecimal
 import java.time.Instant
 import java.time.LocalDate
@@ -71,6 +72,18 @@ internal class GrunnbeløpsreguleringRiverTest {
         assertEquals(null, finnNyeste())
         assertEquals(0, rapid.inspektør.size)
         assertEquals(1.0, meterRegistry.counter("sykepengegrunnlag_endring_uten_grunnlag", "opphav", "grunnbeløpsregulering").count())
+    }
+
+    @Test
+    fun `krasjer når det lagrede grunnlaget ikke kan leses, slik at grunnbeløpsreguleringen prøves på nytt`() {
+        val forrige = lagreGrunnlagMedGammeltGrunnbeløp()
+        TestDatabase.fjernLagretFelt(forrige.id.uuid, "{grunnbeløp}")
+
+        assertThrows<Exception> {
+            rapid.sendTestMessage(lagGrunnbeløpsregulering(), FØDSELSNUMMER)
+        }
+
+        assertEquals(0, rapid.inspektør.size)
     }
 
     private fun finnNyeste() =
