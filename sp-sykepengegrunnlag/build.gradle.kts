@@ -11,6 +11,8 @@ dependencies {
     implementation(libs.cloud.sql.postgres.socket.factory)
     implementation(libs.rapids.and.rivers)
     implementation(libs.sykepengerLibs.logging)
+    implementation(libs.sykepengerLibs.leader.election)
+    implementation(libs.sykepengerLibs.outbox)
     implementation(libs.sykepengerLibs.postgres)
     implementation(libs.tbd.libs.azure.token.client.default)
     implementation(libs.tbd.libs.spedisjon.client)

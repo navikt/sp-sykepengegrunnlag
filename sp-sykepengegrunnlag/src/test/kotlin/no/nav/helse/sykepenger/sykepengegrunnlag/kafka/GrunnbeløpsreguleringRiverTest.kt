@@ -18,6 +18,8 @@ import no.nav.helse.sykepenger.sykepengegrunnlag.domain.Organisasjonsnummer
 import no.nav.helse.sykepenger.sykepengegrunnlag.domain.RettighetskategoriId
 import no.nav.helse.sykepenger.sykepengegrunnlag.domain.Sykepengegrunnlag
 import no.nav.helse.sykepenger.sykepengegrunnlag.registrerRivers
+import no.nav.sykepenger.libs.leaderelection.LeaderElection
+import no.nav.sykepenger.libs.outbox.OutboxPubliseringsjobb
 import no.nav.sykepenger.libs.testing.testdata.lagIdentitetsnummer
 import no.nav.sykepenger.libs.testing.testdata.lagOrganisasjonsnummer
 import org.intellij.lang.annotations.Language
@@ -37,6 +39,7 @@ internal class GrunnbeløpsreguleringRiverTest {
         TestRapid(meterRegistry).apply {
             registrerRivers(TestDatabase.dataSource, FakeSpedisjon().client, FakeRettighetskategori().client, FakeInntektskomponenten().client)
         }
+    private val outboxjobb = OutboxPubliseringsjobb(TestDatabase.dataSource, rapid, LeaderElection { true })
 
     @BeforeEach
     fun setup() {
@@ -53,6 +56,7 @@ internal class GrunnbeløpsreguleringRiverTest {
         assertEquals(Opphav.GRUNNBELØPSREGULERING, nytt.opphav)
         assertEquals(BigDecimal("101351"), nytt.grunnbeløp.stripTrailingZeros())
 
+        outboxjobb.publiserUpubliserte()
         assertEquals(1, rapid.inspektør.size)
         assertEquals(FØDSELSNUMMER, rapid.inspektør.key(0))
         val melding = rapid.inspektør.message(0)
@@ -70,6 +74,7 @@ internal class GrunnbeløpsreguleringRiverTest {
         rapid.sendTestMessage(lagGrunnbeløpsregulering(), FØDSELSNUMMER)
 
         assertEquals(null, finnNyeste())
+        outboxjobb.publiserUpubliserte()
         assertEquals(0, rapid.inspektør.size)
         assertEquals(1.0, meterRegistry.counter("sykepengegrunnlag_endring_uten_grunnlag", "opphav", "grunnbeløpsregulering").count())
     }
@@ -83,6 +88,7 @@ internal class GrunnbeløpsreguleringRiverTest {
             rapid.sendTestMessage(lagGrunnbeløpsregulering(), FØDSELSNUMMER)
         }
 
+        outboxjobb.publiserUpubliserte()
         assertEquals(0, rapid.inspektør.size)
     }
 

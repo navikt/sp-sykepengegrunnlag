@@ -17,7 +17,7 @@ internal object TestDatabase {
 
     val dataSource: DataSource = database.dataSource
 
-    fun tøm() = database.tøm("sykepengegrunnlag", "a_ordningsoppslag", "inntektsmelding", "pensjonsgivende_inntekt", "soknad")
+    fun tøm() = database.tøm("sykepengegrunnlag", "a_ordningsoppslag", "inntektsmelding", "pensjonsgivende_inntekt", "soknad", "outbox")
 
     data class Grunnlagsrad(
         val id: UUID,
@@ -59,6 +59,12 @@ internal object TestDatabase {
         val type: String,
         val fordel: String,
         val beskrivelse: String,
+    )
+
+    data class Outboxrad(
+        val fødselsnummer: String,
+        val melding: String,
+        val publisertTidspunkt: Instant?,
     )
 
     data class Inntektsmeldingrad(
@@ -178,6 +184,15 @@ internal object TestDatabase {
                 sisteMåned = YearMonth.from(row.localDate("siste_måned")),
                 ainntektsfilter = row.string("ainntektsfilter"),
                 svar = row.string("svar"),
+            )
+        }
+
+    fun outbox(): List<Outboxrad> =
+        liste("SELECT fodselsnummer, melding, publisert_tidspunkt FROM outbox ORDER BY sekvensnummer") { row ->
+            Outboxrad(
+                fødselsnummer = row.string("fodselsnummer"),
+                melding = row.string("melding"),
+                publisertTidspunkt = row.instantOrNull("publisert_tidspunkt"),
             )
         }
 

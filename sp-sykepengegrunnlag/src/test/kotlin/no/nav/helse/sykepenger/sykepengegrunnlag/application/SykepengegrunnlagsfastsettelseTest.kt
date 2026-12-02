@@ -33,7 +33,7 @@ import java.util.UUID
 
 internal class SykepengegrunnlagsfastsettelseTest {
     private val transaksjoner = InMemoryTransaksjonProvider()
-    private val repository = transaksjoner.repository
+    private val repository = transaksjoner.sykepengegrunnlag
     private val rettighetskategorier = FakeRettighetskategorier(transaksjoner)
     private val inntektsmeldinger = FakeInntektsmeldinger(transaksjoner)
     private val søknader = FakeSøknader(transaksjoner)
@@ -178,7 +178,7 @@ internal class SykepengegrunnlagsfastsettelseTest {
         val vilkårsprøvd = fastsettelse.fastsett(behov)
         val skjønnsfastsatt =
             vilkårsprøvd.skjønnsfastsett(SkjønnsfastsettelseId(UUID.randomUUID()), listOf(Skjønnsfastsettelse(A1, BigDecimal("400000"))))
-        transaksjoner.transaksjon { it.lagre(skjønnsfastsatt, inntektsmeldinger = emptyList(), aOrdningsoppslag = null) }
+        transaksjoner.transaksjon { it.sykepengegrunnlag.lagre(skjønnsfastsatt, inntektsmeldinger = emptyList(), aOrdningsoppslag = null) }
 
         val nytt = fastsettelse.fastsett(behov)
 

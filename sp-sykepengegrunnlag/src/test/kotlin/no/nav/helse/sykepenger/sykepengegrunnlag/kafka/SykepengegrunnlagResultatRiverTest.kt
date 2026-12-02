@@ -6,6 +6,8 @@ import no.nav.helse.sykepenger.sykepengegrunnlag.client.inntektskomponenten.Fake
 import no.nav.helse.sykepenger.sykepengegrunnlag.client.rettighetskategori.FakeRettighetskategori
 import no.nav.helse.sykepenger.sykepengegrunnlag.client.spedisjon.FakeSpedisjon
 import no.nav.helse.sykepenger.sykepengegrunnlag.registrerRivers
+import no.nav.sykepenger.libs.leaderelection.LeaderElection
+import no.nav.sykepenger.libs.outbox.OutboxPubliseringsjobb
 import no.nav.sykepenger.libs.testing.assertions.assertJsonEquals
 import no.nav.sykepenger.libs.testing.testdata.lagIdentitetsnummer
 import no.nav.sykepenger.libs.testing.testdata.lagOrganisasjonsnummer
@@ -27,6 +29,7 @@ internal class SykepengegrunnlagResultatRiverTest {
         TestRapid().apply {
             registrerRivers(TestDatabase.dataSource, spedisjon.client, rettighetskategori.client, inntektskomponenten.client)
         }
+    private val outboxjobb = OutboxPubliseringsjobb(TestDatabase.dataSource, rapid, LeaderElection { true })
 
     @BeforeEach
     fun tømDatabasen() {
@@ -130,6 +133,7 @@ internal class SykepengegrunnlagResultatRiverTest {
     fun `svarer med det skjønnsfastsatte grunnlaget`() {
         fastsett(lagArbeidsgiver(A1, spedisjon.lagInntektsmelding(FØDSELSNUMMER, A1, beregnetInntekt = "30000")))
         rapid.sendTestMessage(lagSkjønnsmessigFastsettelse(A1, årlig = 400000.0), FØDSELSNUMMER)
+        outboxjobb.publiserUpubliserte()
         val id = sisteMelding().path("sykepengegrunnlagId").asString()
 
         val resultat = resultatFor(id)
@@ -150,6 +154,7 @@ internal class SykepengegrunnlagResultatRiverTest {
             lagArbeidsgiver(A2, spedisjon.lagInntektsmelding(FØDSELSNUMMER, A2, beregnetInntekt = "10000")),
         )
         rapid.sendTestMessage(lagOverstyrArbeidsforhold(A2), FØDSELSNUMMER)
+        outboxjobb.publiserUpubliserte()
         val id = sisteMelding().path("sykepengegrunnlagId").asString()
 
         val resultat = resultatFor(id)

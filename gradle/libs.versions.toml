@@ -6,7 +6,9 @@ sykepengerGradlePlugins = "20261201.2040"
 sykepenger-libs-kafka-test = "20261201.1521"
 sykepenger-libs-ktor-auth = "20261201.1521"
 sykepenger-libs-ktor-openapi = "20261201.1521"
+sykepenger-libs-leader-election = "20261201.1521"
 sykepenger-libs-logging = "20261201.1521"
+sykepenger-libs-outbox = "20261201.1521"
 sykepenger-libs-postgres = "20261201.1521"
 sykepenger-libs-testing = "20261201.1521"
 
@@ -20,6 +22,8 @@ rapids-and-rivers = "com.github.navikt:rapids-and-rivers:2026111908531795074794"
 sykepengerLibs-logging = { module = "no.nav.sykepenger.libs:logging", version.ref = "sykepenger-libs-logging" }
 sykepengerLibs-ktor-auth = { module = "no.nav.sykepenger.libs:ktor-auth", version.ref = "sykepenger-libs-ktor-auth" }
 sykepengerLibs-ktor-openapi = { module = "no.nav.sykepenger.libs:ktor-openapi", version.ref = "sykepenger-libs-ktor-openapi" }
+sykepengerLibs-leader-election = { module = "no.nav.sykepenger.libs:leader-election", version.ref = "sykepenger-libs-leader-election" }
+sykepengerLibs-outbox = { module = "no.nav.sykepenger.libs:outbox", version.ref = "sykepenger-libs-outbox" }
 sykepengerLibs-kafka-test = { module = "no.nav.sykepenger.libs:kafka-test", version.ref = "sykepenger-libs-kafka-test" }
 sykepengerLibs-postgres = { module = "no.nav.sykepenger.libs:postgres", version.ref = "sykepenger-libs-postgres" }
 sykepengerLibs-testing = { module = "no.nav.sykepenger.libs:testing", version.ref = "sykepenger-libs-testing" }

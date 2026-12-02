@@ -65,7 +65,7 @@ internal class OverstyrInntektOgRefusjonRiver(
                 sykepengegrunnlagsendring
                     .endre(fødselsnummer, skjæringstidspunkt, Opphav.OVERSTYRING_INNTEKT) { forrige ->
                         forrige.overstyrInntekt(overstyringId, overstyringer)
-                    }.publiser(context, meterRegistry)
+                    }.tell(meterRegistry)
             } catch (ex: Exception) {
                 loggError(
                     "Feil under overstyring av inntekt i sykepengegrunnlaget",

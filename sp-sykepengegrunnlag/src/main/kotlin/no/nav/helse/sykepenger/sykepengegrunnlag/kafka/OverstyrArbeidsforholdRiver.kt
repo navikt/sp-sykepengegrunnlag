@@ -64,7 +64,7 @@ internal class OverstyrArbeidsforholdRiver(
                     .endre(fødselsnummer, skjæringstidspunkt, Opphav.OVERSTYRING_ARBEIDSFORHOLD) { forrige ->
                         loggUkjenteArbeidsforhold(forrige, overstyringer, overstyringId)
                         forrige.overstyrArbeidsforhold(overstyringer)
-                    }.publiser(context, meterRegistry)
+                    }.tell(meterRegistry)
             } catch (ex: Exception) {
                 loggError(
                     "Feil under overstyring av arbeidsforhold i sykepengegrunnlaget",

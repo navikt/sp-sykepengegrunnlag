@@ -37,7 +37,7 @@ internal class Sykepengegrunnlagsfastsettelse(
     /** Bare det nyeste grunnlaget gjenbrukes, slik at det nyeste alltid er det Spleis bruker når neste endring kommer. */
     private fun finnGrunnlagSomKanGjenbrukes(behov: Sykepengegrunnlagsbehov): Sykepengegrunnlag? =
         transaksjoner
-            .transaksjon { it.finnNyesteOrNull(behov.fødselsnummer, behov.skjæringstidspunkt) }
+            .transaksjon { it.sykepengegrunnlag.finnNyesteOrNull(behov.fødselsnummer, behov.skjæringstidspunkt) }
             ?.takeIf { it.kanGjenbrukesFor(behov) }
             ?.also { loggInfo("Gjenbruker sykepengegrunnlaget", "sykepengegrunnlagId" to it.id.uuid.toString()) }
 
@@ -48,7 +48,7 @@ internal class Sykepengegrunnlagsfastsettelse(
         val søknad = søknader.hent(søknadInternDokumentId)
         val grunnlag =
             Sykepengegrunnlag.fastsettForSelvstendig(behov.fødselsnummer, behov.skjæringstidspunkt, behov.rettighetskategoriId, søknad, nå = Instant.now())
-        transaksjoner.transaksjon { it.lagre(grunnlag, inntektsmeldinger = emptyList(), aOrdningsoppslag = null) }
+        transaksjoner.transaksjon { it.sykepengegrunnlag.lagre(grunnlag, inntektsmeldinger = emptyList(), aOrdningsoppslag = null) }
         return grunnlag
     }
 
@@ -77,7 +77,7 @@ internal class Sykepengegrunnlagsfastsettelse(
             }
         val grunnlag =
             Sykepengegrunnlag.fastsett(behov.fødselsnummer, behov.skjæringstidspunkt, behov.rettighetskategoriId, arbeidsgivere, nå = Instant.now())
-        transaksjoner.transaksjon { it.lagre(grunnlag, inntektsmeldinger, aOrdningsoppslag) }
+        transaksjoner.transaksjon { it.sykepengegrunnlag.lagre(grunnlag, inntektsmeldinger, aOrdningsoppslag) }
         return grunnlag
     }
 }

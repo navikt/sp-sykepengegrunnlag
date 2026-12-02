@@ -45,7 +45,7 @@ internal class SlettPersonRiverTest {
     }
 
     @Test
-    fun `sletter grunnlagene, inntektsmeldingene, oppslagene i a-ordningen og søknadene til personen`() {
+    fun `sletter grunnlagene, inntektsmeldingene, oppslagene i a-ordningen, søknadene og outbox-meldingene til personen`() {
         val fødselsnummer = lagIdentitetsnummer()
         val annenPerson = lagIdentitetsnummer()
         lagreGrunnlag(fødselsnummer)
@@ -61,6 +61,7 @@ internal class SlettPersonRiverTest {
                 "inntektsmelding" to 0,
                 "a_ordningsoppslag" to 0,
                 "soknad" to 0,
+                "outbox" to 0,
                 "pensjonsgivende_inntekt" to 0,
             ),
             antallRader(fødselsnummer),
@@ -71,6 +72,7 @@ internal class SlettPersonRiverTest {
                 "inntektsmelding" to 1,
                 "a_ordningsoppslag" to 1,
                 "soknad" to 1,
+                "outbox" to 1,
                 "pensjonsgivende_inntekt" to 1,
             ),
             antallRader(annenPerson),
@@ -111,6 +113,9 @@ internal class SlettPersonRiverTest {
             ), a_ordningen AS (
                 INSERT INTO a_ordningsoppslag (id, fødselsnummer, første_måned, siste_måned, ainntektsfilter, hentet, svar)
                 VALUES (gen_random_uuid(), :fodselsnummer, '2025-10-01', '2025-12-01', '8-28Sykepenger', now(), '{}')
+            ), outbox AS (
+                INSERT INTO outbox (id, fodselsnummer, melding)
+                VALUES (gen_random_uuid(), :fodselsnummer, '{"@event_name": "endret_sykepengegrunnlag"}')
             )
             INSERT INTO sykepengegrunnlag (id, fødselsnummer, skjæringstidspunkt, rettighetskategori_id, opphav, data)
             SELECT gen_random_uuid(), :fodselsnummer, '2026-01-01', gen_random_uuid(), 'VILKÅRSPRØVING',
@@ -128,6 +133,7 @@ internal class SlettPersonRiverTest {
             "inntektsmelding" to antall("SELECT COUNT(*) FROM inntektsmelding WHERE fødselsnummer = :fodselsnummer", fødselsnummer),
             "a_ordningsoppslag" to antall("SELECT COUNT(*) FROM a_ordningsoppslag WHERE fødselsnummer = :fodselsnummer", fødselsnummer),
             "soknad" to antall("SELECT COUNT(*) FROM soknad WHERE fødselsnummer = :fodselsnummer", fødselsnummer),
+            "outbox" to antall("SELECT COUNT(*) FROM outbox WHERE fodselsnummer = :fodselsnummer", fødselsnummer),
             "pensjonsgivende_inntekt" to
                 antall(
                     "SELECT COUNT(*) FROM pensjonsgivende_inntekt p JOIN soknad s ON s.søknad_intern_dokument_id = p.søknad_intern_dokument_id WHERE s.fødselsnummer = :fodselsnummer",

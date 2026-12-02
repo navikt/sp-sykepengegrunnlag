@@ -14,6 +14,7 @@ import no.nav.sykepenger.libs.testing.testdata.lagOrganisasjonsnummer
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
+import tools.jackson.module.kotlin.jacksonObjectMapper
 import java.math.BigDecimal
 import java.time.Instant
 import java.time.LocalDate
@@ -21,7 +22,8 @@ import java.util.UUID
 
 internal class SykepengegrunnlagsendringTest {
     private val transaksjoner = InMemoryTransaksjonProvider()
-    private val repository = transaksjoner.repository
+    private val repository = transaksjoner.sykepengegrunnlag
+    private val outbox = transaksjoner.outbox
     private val inntektsmeldinger = FakeInntektsmeldinger(transaksjoner)
     private val endring = Sykepengegrunnlagsendring(transaksjoner, inntektsmeldinger)
 
@@ -39,6 +41,26 @@ internal class SykepengegrunnlagsendringTest {
     }
 
     @Test
+    fun `et nytt grunnlag legger endret_sykepengegrunnlag i outboxen`() {
+        val forrige = lagreGrunnlag(lagInntektsmeldingISpedisjon(månedlig = "30000"))
+        val korrigert = lagInntektsmeldingISpedisjon(månedlig = "32000")
+
+        val utfall = endring.korrigerInntektsmelding(FØDSELSNUMMER, SKJÆRINGSTIDSPUNKT, A1, korrigert.internDokumentId)
+
+        val nytt = (utfall as Endringsutfall.NyttGrunnlag).grunnlag
+        val melding = outbox.meldinger.single()
+        assertEquals(FØDSELSNUMMER.verdi, melding.fødselsnummer)
+        val json = jacksonObjectMapper().readTree(melding.melding)
+        assertEquals("endret_sykepengegrunnlag", json.path("@event_name").asString())
+        assertEquals(FØDSELSNUMMER.verdi, json.path("fødselsnummer").asString())
+        assertEquals(SKJÆRINGSTIDSPUNKT.toString(), json.path("skjæringstidspunkt").asString())
+        assertEquals(nytt.id.uuid.toString(), json.path("sykepengegrunnlagId").asString())
+        assertEquals(forrige.id.uuid.toString(), json.path("forrigeSykepengegrunnlagId").asString())
+        assertEquals("korrigert_inntektsmelding", json.path("opphav").asString())
+        assertEquals(false, json.path("manuellVurdering").asBoolean())
+    }
+
+    @Test
     fun `korrigert inntektsmelding uten grunnlag ignoreres uten at inntektsmeldingen hentes`() {
         val korrigert = lagInntektsmeldingISpedisjon(månedlig = "32000")
 
@@ -47,6 +69,7 @@ internal class SykepengegrunnlagsendringTest {
         assertEquals(Endringsutfall.IngenGrunnlag(Opphav.KORRIGERT_INNTEKTSMELDING), utfall)
         assertEquals(0, inntektsmeldinger.antallOppslag)
         assertEquals(emptyList<Sykepengegrunnlag>(), repository.alle)
+        assertEquals(emptyList<InMemoryOutbox.Melding>(), outbox.meldinger)
     }
 
     @Test
@@ -58,6 +81,7 @@ internal class SykepengegrunnlagsendringTest {
 
         assertEquals(Endringsutfall.IngenEndring(Opphav.KORRIGERT_INNTEKTSMELDING, forrige), utfall)
         assertEquals(listOf(forrige.id), repository.alle.map { it.id })
+        assertEquals(emptyList<InMemoryOutbox.Melding>(), outbox.meldinger)
     }
 
     @Test
@@ -68,6 +92,7 @@ internal class SykepengegrunnlagsendringTest {
 
         assertThrows<IllegalStateException> { endring.korrigerInntektsmelding(FØDSELSNUMMER, SKJÆRINGSTIDSPUNKT, A1, korrigert.internDokumentId) }
         assertEquals(listOf(forrige.id), repository.alle.map { it.id })
+        assertEquals(emptyList<InMemoryOutbox.Melding>(), outbox.meldinger)
     }
 
     @Test
@@ -77,6 +102,7 @@ internal class SykepengegrunnlagsendringTest {
 
         assertThrows<IllegalStateException> { endring.korrigerInntektsmelding(FØDSELSNUMMER, SKJÆRINGSTIDSPUNKT, A1, korrigert.internDokumentId) }
         assertEquals(listOf(forrige.id), repository.alle.map { it.id })
+        assertEquals(emptyList<InMemoryOutbox.Melding>(), outbox.meldinger)
     }
 
     private fun lagreGrunnlag(inntektsmelding: Inntektsmelding): Sykepengegrunnlag {
@@ -88,7 +114,7 @@ internal class SykepengegrunnlagsendringTest {
                 arbeidsgivere = listOf(Arbeidsgiverinntekt.fraInntektsmelding(inntektsmelding)),
                 nå = Instant.now(),
             )
-        transaksjoner.transaksjon { it.lagre(grunnlag, listOf(inntektsmelding), aOrdningsoppslag = null) }
+        transaksjoner.transaksjon { it.sykepengegrunnlag.lagre(grunnlag, listOf(inntektsmelding), aOrdningsoppslag = null) }
         return grunnlag
     }
 

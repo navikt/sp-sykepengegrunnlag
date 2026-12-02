@@ -49,7 +49,7 @@ internal class GrunnbeløpsreguleringRiver(
                 sykepengegrunnlagsendring
                     .endre(fødselsnummer, skjæringstidspunkt, Opphav.GRUNNBELØPSREGULERING) { forrige ->
                         forrige.grunnbeløpsreguler(nå = Instant.now())
-                    }.publiser(context, meterRegistry)
+                    }.tell(meterRegistry)
             } catch (ex: Exception) {
                 loggError(
                     "Feil under grunnbeløpsregulering av sykepengegrunnlaget",

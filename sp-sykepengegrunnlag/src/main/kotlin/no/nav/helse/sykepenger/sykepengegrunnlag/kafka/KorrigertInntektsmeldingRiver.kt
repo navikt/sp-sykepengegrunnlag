@@ -50,7 +50,7 @@ internal class KorrigertInntektsmeldingRiver(
             try {
                 sykepengegrunnlagsendring
                     .korrigerInntektsmelding(fødselsnummer, skjæringstidspunkt, orgnummer, inntektsmeldingInternDokumentId)
-                    .publiser(context, meterRegistry)
+                    .tell(meterRegistry)
             } catch (ex: Exception) {
                 loggError(
                     "Feil under korrigering av inntektsmelding i sykepengegrunnlaget",

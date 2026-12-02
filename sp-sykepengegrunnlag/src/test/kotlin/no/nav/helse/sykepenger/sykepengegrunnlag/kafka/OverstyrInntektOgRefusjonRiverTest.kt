@@ -23,6 +23,8 @@ import no.nav.helse.sykepenger.sykepengegrunnlag.domain.RettighetskategoriId
 import no.nav.helse.sykepenger.sykepengegrunnlag.domain.Skatteopplysning
 import no.nav.helse.sykepenger.sykepengegrunnlag.domain.Sykepengegrunnlag
 import no.nav.helse.sykepenger.sykepengegrunnlag.registrerRivers
+import no.nav.sykepenger.libs.leaderelection.LeaderElection
+import no.nav.sykepenger.libs.outbox.OutboxPubliseringsjobb
 import no.nav.sykepenger.libs.testing.testdata.lagIdentitetsnummer
 import no.nav.sykepenger.libs.testing.testdata.lagOrganisasjonsnummer
 import org.intellij.lang.annotations.Language
@@ -42,6 +44,7 @@ internal class OverstyrInntektOgRefusjonRiverTest {
         TestRapid(meterRegistry).apply {
             registrerRivers(TestDatabase.dataSource, FakeSpedisjon().client, FakeRettighetskategori().client, FakeInntektskomponenten().client)
         }
+    private val outboxjobb = OutboxPubliseringsjobb(TestDatabase.dataSource, rapid, LeaderElection { true })
 
     @BeforeEach
     fun setup() {
@@ -59,6 +62,7 @@ internal class OverstyrInntektOgRefusjonRiverTest {
         assertEquals(Opphav.OVERSTYRING_INNTEKT, nytt.opphav)
         assertEquals(OverstyrtInntekt(OverstyringId(overstyringId), BigDecimal("372000.00")), nytt.arbeidsgivere.single().overstyrtInntekt)
 
+        outboxjobb.publiserUpubliserte()
         assertEquals(1, rapid.inspektør.size)
         assertEquals(FØDSELSNUMMER, rapid.inspektør.key(0))
         val melding = rapid.inspektør.message(0)
@@ -78,6 +82,7 @@ internal class OverstyrInntektOgRefusjonRiverTest {
         rapid.sendTestMessage(lagOverstyring(månedligInntekt = 30000.0), FØDSELSNUMMER)
 
         assertEquals(forrige.id, finnNyeste()?.id)
+        outboxjobb.publiserUpubliserte()
         assertEquals(0, rapid.inspektør.size)
         assertEquals(0.0, meterRegistry.counter("sykepengegrunnlag_endring_uten_grunnlag", "opphav", "overstyring_inntekt").count())
     }
@@ -91,6 +96,7 @@ internal class OverstyrInntektOgRefusjonRiverTest {
         rapid.sendTestMessage(lagOverstyring(månedligInntekt = 360004.0 / 12), FØDSELSNUMMER)
 
         assertEquals(forrige.id, finnNyeste()?.id)
+        outboxjobb.publiserUpubliserte()
         assertEquals(0, rapid.inspektør.size)
     }
 
@@ -101,6 +107,7 @@ internal class OverstyrInntektOgRefusjonRiverTest {
         rapid.sendTestMessage(lagOverstyring(månedligInntekt = 360001.2 / 12), FØDSELSNUMMER)
 
         assertEquals(forrige.id, finnNyeste()?.id)
+        outboxjobb.publiserUpubliserte()
         assertEquals(0, rapid.inspektør.size)
     }
 
@@ -109,6 +116,7 @@ internal class OverstyrInntektOgRefusjonRiverTest {
         rapid.sendTestMessage(lagOverstyring(månedligInntekt = 31000.0), FØDSELSNUMMER)
 
         assertEquals(null, finnNyeste())
+        outboxjobb.publiserUpubliserte()
         assertEquals(0, rapid.inspektør.size)
         assertEquals(1.0, meterRegistry.counter("sykepengegrunnlag_endring_uten_grunnlag", "opphav", "overstyring_inntekt").count())
     }
@@ -122,6 +130,7 @@ internal class OverstyrInntektOgRefusjonRiverTest {
             rapid.sendTestMessage(lagOverstyring(månedligInntekt = 31000.0), FØDSELSNUMMER)
         }
 
+        outboxjobb.publiserUpubliserte()
         assertEquals(0, rapid.inspektør.size)
     }
 

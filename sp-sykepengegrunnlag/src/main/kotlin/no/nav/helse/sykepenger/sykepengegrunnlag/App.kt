@@ -34,8 +34,10 @@ import no.nav.helse.sykepenger.sykepengegrunnlag.kafka.SykepengegrunnlagRiver
 import no.nav.sykepenger.libs.ktor.auth.AzureAdConfig
 import no.nav.sykepenger.libs.ktor.auth.TilgangsgrupperTilTilganger
 import no.nav.sykepenger.libs.ktor.auth.configureJwtAuthentication
+import no.nav.sykepenger.libs.leaderelection.NaisLeaderElection
 import no.nav.sykepenger.libs.logging.loggInfo
 import no.nav.sykepenger.libs.logging.navngittLogger
+import no.nav.sykepenger.libs.outbox.OutboxPubliseringsjobb
 import no.nav.sykepenger.libs.postgres.DatabaseConfig
 import no.nav.sykepenger.libs.postgres.dataSource
 import no.nav.sykepenger.libs.postgres.migrerSynkront
@@ -96,7 +98,22 @@ internal fun launchApplication(
             },
         ).apply {
             registrerRivers(dataSource, spedisjonClient, rettighetskategoriClient, inntektskomponentenClient)
+            val leaderElection = NaisLeaderElection(electorSseUrl = env.getValue("ELECTOR_SSE_URL"), hostname = env.getValue("HOSTNAME"))
+            register(NaisLeaderElectionStatusListener(leaderElection))
+            register(OutboxPubliseringsjobb(dataSource, this, leaderElection))
         }.start()
+}
+
+private class NaisLeaderElectionStatusListener(
+    private val leaderElection: NaisLeaderElection,
+) : RapidsConnection.StatusListener {
+    override fun onStartup(rapidsConnection: RapidsConnection) {
+        leaderElection.start()
+    }
+
+    override fun onShutdownSignal(rapidsConnection: RapidsConnection) {
+        leaderElection.close()
+    }
 }
 
 // API-et har bare lesing, så appen har ingen skrivegruppe (TILGANG_SKRIV).

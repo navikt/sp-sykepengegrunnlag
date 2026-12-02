@@ -1,5 +1,7 @@
 package no.nav.helse.sykepenger.sykepengegrunnlag.application
 
+import com.github.navikt.tbd_libs.rapids_and_rivers.JsonMessage
+import no.nav.helse.sykepenger.sykepengegrunnlag.domain.EndretSykepengegrunnlag
 import no.nav.helse.sykepenger.sykepengegrunnlag.domain.Identitetsnummer
 import no.nav.helse.sykepenger.sykepengegrunnlag.domain.Inntektsmelding
 import no.nav.helse.sykepenger.sykepengegrunnlag.domain.InternDokumentId
@@ -12,7 +14,8 @@ import java.time.LocalDate
 /**
  * Endringer i grunnlaget etter vilkårsprøvingen går gjennom sp-sykepengegrunnlag (ADR 0020). Endringer for skjæringstidspunkter uten
  * grunnlag, for eksempel fra før skyggedriften, ignoreres i stedet for å feile. Gir endringen ikke noe nytt grunnlag, for eksempel
- * fordi inntekten er den samme som før, lagres ingenting.
+ * fordi inntekten er den samme som før, lagres ingenting. Et nytt grunnlag legger `endret_sykepengegrunnlag` i outboxen i samme transaksjon
+ * som grunnlaget lagres.
  */
 internal class Sykepengegrunnlagsendring(
     private val transaksjoner: TransaksjonProvider,
@@ -29,7 +32,7 @@ internal class Sykepengegrunnlagsendring(
         inntektsmeldingInternDokumentId: InternDokumentId,
     ): Endringsutfall {
         val opphav = Opphav.KORRIGERT_INNTEKTSMELDING
-        if (transaksjoner.transaksjon { it.finnNyesteOrNull(fødselsnummer, skjæringstidspunkt) } == null) {
+        if (transaksjoner.transaksjon { it.sykepengegrunnlag.finnNyesteOrNull(fødselsnummer, skjæringstidspunkt) } == null) {
             return Endringsutfall.IngenGrunnlag(opphav).also { logg(it, skjæringstidspunkt) }
         }
         val inntektsmelding = inntektsmeldinger.hent(listOf(inntektsmeldingInternDokumentId)).single()
@@ -45,10 +48,13 @@ internal class Sykepengegrunnlagsendring(
         endring: (forrige: Sykepengegrunnlag) -> Sykepengegrunnlag?,
     ): Endringsutfall {
         val utfall =
-            transaksjoner.transaksjon { repository ->
-                val forrige = repository.finnNyesteOrNull(fødselsnummer, skjæringstidspunkt) ?: return@transaksjon Endringsutfall.IngenGrunnlag(opphav)
+            transaksjoner.transaksjon { kontekst ->
+                val forrige =
+                    kontekst.sykepengegrunnlag.finnNyesteOrNull(fødselsnummer, skjæringstidspunkt)
+                        ?: return@transaksjon Endringsutfall.IngenGrunnlag(opphav)
                 val nytt = endring(forrige) ?: return@transaksjon Endringsutfall.IngenEndring(opphav, forrige)
-                repository.lagre(nytt, inntektsmeldinger, aOrdningsoppslag = null)
+                kontekst.sykepengegrunnlag.lagre(nytt, inntektsmeldinger, aOrdningsoppslag = null)
+                nytt.hendelser.forEach { kontekst.outbox.leggTil(it.fødselsnummer.verdi, it.tilMelding()) }
                 Endringsutfall.NyttGrunnlag(nytt)
             }
         logg(utfall, skjæringstidspunkt)
@@ -102,3 +108,17 @@ internal sealed interface Endringsutfall {
         val grunnlag: Sykepengegrunnlag,
     ) : Endringsutfall
 }
+
+private fun EndretSykepengegrunnlag.tilMelding() =
+    JsonMessage
+        .newMessage(
+            "endret_sykepengegrunnlag",
+            mapOf(
+                "fødselsnummer" to fødselsnummer.verdi,
+                "skjæringstidspunkt" to skjæringstidspunkt,
+                "sykepengegrunnlagId" to sykepengegrunnlagId.uuid,
+                "forrigeSykepengegrunnlagId" to forrigeSykepengegrunnlagId.uuid,
+                "opphav" to opphav.iMeldinger,
+                "manuellVurdering" to manuellVurdering,
+            ),
+        ).toJson()

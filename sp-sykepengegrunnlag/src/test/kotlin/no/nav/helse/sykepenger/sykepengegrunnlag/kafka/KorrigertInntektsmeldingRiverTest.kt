@@ -19,6 +19,8 @@ import no.nav.helse.sykepenger.sykepengegrunnlag.domain.Organisasjonsnummer
 import no.nav.helse.sykepenger.sykepengegrunnlag.domain.RettighetskategoriId
 import no.nav.helse.sykepenger.sykepengegrunnlag.domain.Sykepengegrunnlag
 import no.nav.helse.sykepenger.sykepengegrunnlag.registrerRivers
+import no.nav.sykepenger.libs.leaderelection.LeaderElection
+import no.nav.sykepenger.libs.outbox.OutboxPubliseringsjobb
 import no.nav.sykepenger.libs.testing.testdata.lagIdentitetsnummer
 import no.nav.sykepenger.libs.testing.testdata.lagOrganisasjonsnummer
 import org.intellij.lang.annotations.Language
@@ -39,6 +41,7 @@ internal class KorrigertInntektsmeldingRiverTest {
         TestRapid(meterRegistry).apply {
             registrerRivers(TestDatabase.dataSource, spedisjon.client, FakeRettighetskategori().client, FakeInntektskomponenten().client)
         }
+    private val outboxjobb = OutboxPubliseringsjobb(TestDatabase.dataSource, rapid, LeaderElection { true })
 
     @BeforeEach
     fun setup() {
@@ -59,6 +62,7 @@ internal class KorrigertInntektsmeldingRiverTest {
         assertEquals(InternDokumentId(inntektsmeldingId), arbeidsgiver.inntektsmeldingInternDokumentId)
         assertEquals(0, BigDecimal("384000").compareTo(arbeidsgiver.omregnetÅrsinntekt))
 
+        outboxjobb.publiserUpubliserte()
         assertEquals(1, rapid.inspektør.size)
         assertEquals(FØDSELSNUMMER, rapid.inspektør.key(0))
         val melding = rapid.inspektør.message(0)
@@ -79,6 +83,7 @@ internal class KorrigertInntektsmeldingRiverTest {
         rapid.sendTestMessage(lagKorrigertInntektsmelding(inntektsmeldingId), FØDSELSNUMMER)
 
         assertEquals(forrige.id, finnNyeste()?.id)
+        outboxjobb.publiserUpubliserte()
         assertEquals(0, rapid.inspektør.size)
         assertEquals(1.0, meterRegistry.counter("sykepengegrunnlag_endring_uten_endring", "opphav", "korrigert_inntektsmelding").count())
     }
@@ -90,6 +95,7 @@ internal class KorrigertInntektsmeldingRiverTest {
         rapid.sendTestMessage(lagKorrigertInntektsmelding(inntektsmeldingId), FØDSELSNUMMER)
 
         assertEquals(null, finnNyeste())
+        outboxjobb.publiserUpubliserte()
         assertEquals(0, rapid.inspektør.size)
         assertEquals(1.0, meterRegistry.counter("sykepengegrunnlag_endring_uten_grunnlag", "opphav", "korrigert_inntektsmelding").count())
     }
@@ -104,6 +110,7 @@ internal class KorrigertInntektsmeldingRiverTest {
         }
 
         assertEquals(forrige.id, finnNyeste()?.id)
+        outboxjobb.publiserUpubliserte()
         assertEquals(0, rapid.inspektør.size)
     }
 

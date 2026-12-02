@@ -62,7 +62,7 @@ internal class SkjønnsmessigFastsettelseRiver(
                 sykepengegrunnlagsendring
                     .endre(fødselsnummer, skjæringstidspunkt, Opphav.SKJØNNSFASTSETTELSE) { forrige ->
                         forrige.skjønnsfastsett(skjønnsfastsettelseId, fastsettelser)
-                    }.publiser(context, meterRegistry)
+                    }.tell(meterRegistry)
             } catch (ex: Exception) {
                 loggError(
                     "Feil under skjønnsfastsettelse av sykepengegrunnlaget",

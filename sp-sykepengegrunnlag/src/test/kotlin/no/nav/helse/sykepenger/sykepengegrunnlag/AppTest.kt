@@ -64,6 +64,8 @@ internal class AppTest {
                             "AZURE_OPENID_CONFIG_ISSUER" to "http://localhost/azure",
                             "AZURE_OPENID_CONFIG_JWKS_URI" to "http://localhost/azure/jwks",
                             "TILGANG_LES" to "les",
+                            "ELECTOR_SSE_URL" to "http://localhost:${ServerSocket(0).use { it.localPort }}/sse",
+                            "HOSTNAME" to "test-pod",
                         ),
                 kafkaConfig = kafkaConfig,
                 spedisjonClient = FakeSpedisjon().client,
