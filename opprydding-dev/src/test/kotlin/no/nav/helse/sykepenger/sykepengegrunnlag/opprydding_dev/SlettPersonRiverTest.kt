@@ -45,13 +45,15 @@ internal class SlettPersonRiverTest {
     }
 
     @Test
-    fun `sletter grunnlagene, inntektsmeldingene, oppslagene i a-ordningen, søknadene og outbox-meldingene til personen`() {
+    fun `sletter grunnlagene, inntektsmeldingene, oppslagene i a-ordningen, søknadene, outbox-meldingene og migreringsloggen til personen`() {
         val fødselsnummer = lagIdentitetsnummer()
         val annenPerson = lagIdentitetsnummer()
         lagreGrunnlag(fødselsnummer)
         lagreSelvstendigGrunnlag(fødselsnummer)
         lagreGrunnlag(annenPerson)
         lagreSelvstendigGrunnlag(annenPerson)
+        lagreMigreringslogg(fødselsnummer)
+        lagreMigreringslogg(annenPerson)
 
         rapid.sendTestMessage(slettPersonMelding(fødselsnummer))
 
@@ -63,6 +65,7 @@ internal class SlettPersonRiverTest {
                 "soknad" to 0,
                 "outbox" to 0,
                 "pensjonsgivende_inntekt" to 0,
+                "migreringslogg" to 0,
             ),
             antallRader(fødselsnummer),
         )
@@ -74,9 +77,22 @@ internal class SlettPersonRiverTest {
                 "soknad" to 1,
                 "outbox" to 1,
                 "pensjonsgivende_inntekt" to 1,
+                "migreringslogg" to 1,
             ),
             antallRader(annenPerson),
         )
+    }
+
+    private fun lagreMigreringslogg(fødselsnummer: String) {
+        @Language("PostgreSQL")
+        val sql =
+            """
+            INSERT INTO migreringslogg (fødselsnummer, antall_fra_spleis, antall_nye)
+            VALUES (:fodselsnummer, 2, 1)
+            """
+        sessionOf(Database.dataSource).use {
+            it.run(queryOf(sql, mapOf("fodselsnummer" to fødselsnummer)).asUpdate)
+        }
     }
 
     private fun lagreSelvstendigGrunnlag(fødselsnummer: String) {
@@ -92,8 +108,8 @@ internal class SlettPersonRiverTest {
                                                      næringsinntekt, næringsinntekt_fra_fiske_fangst_eller_familiebarnehage)
                 SELECT søknad_intern_dokument_id, 2025, true, 0, 0, 500000, 0 FROM soknad
             )
-            INSERT INTO sykepengegrunnlag (id, fødselsnummer, skjæringstidspunkt, rettighetskategori_id, opphav, data)
-            SELECT gen_random_uuid(), :fodselsnummer, '2026-01-01', gen_random_uuid(), 'VILKÅRSPRØVING',
+            INSERT INTO sykepengegrunnlag (id, fødselsnummer, skjæringstidspunkt, rettighetskategori_id, opphav, fastsatt_tidspunkt, data)
+            SELECT gen_random_uuid(), :fodselsnummer, '2026-01-01', gen_random_uuid(), 'VILKÅRSPRØVING', now(),
                    jsonb_build_object('selvstendig', jsonb_build_object('søknadInternDokumentId', søknad_intern_dokument_id))
             FROM soknad
             """
@@ -117,8 +133,8 @@ internal class SlettPersonRiverTest {
                 INSERT INTO outbox (id, fodselsnummer, melding)
                 VALUES (gen_random_uuid(), :fodselsnummer, '{"@event_name": "endret_sykepengegrunnlag"}')
             )
-            INSERT INTO sykepengegrunnlag (id, fødselsnummer, skjæringstidspunkt, rettighetskategori_id, opphav, data)
-            SELECT gen_random_uuid(), :fodselsnummer, '2026-01-01', gen_random_uuid(), 'VILKÅRSPRØVING',
+            INSERT INTO sykepengegrunnlag (id, fødselsnummer, skjæringstidspunkt, rettighetskategori_id, opphav, fastsatt_tidspunkt, data)
+            SELECT gen_random_uuid(), :fodselsnummer, '2026-01-01', gen_random_uuid(), 'VILKÅRSPRØVING', now(),
                    jsonb_build_object('arbeidsgivere', jsonb_build_array(jsonb_build_object('inntektsmeldingInternDokumentId', intern_dokument_id)))
             FROM inntektsmelding
             """
@@ -134,6 +150,7 @@ internal class SlettPersonRiverTest {
             "a_ordningsoppslag" to antall("SELECT COUNT(*) FROM a_ordningsoppslag WHERE fødselsnummer = :fodselsnummer", fødselsnummer),
             "soknad" to antall("SELECT COUNT(*) FROM soknad WHERE fødselsnummer = :fodselsnummer", fødselsnummer),
             "outbox" to antall("SELECT COUNT(*) FROM outbox WHERE fodselsnummer = :fodselsnummer", fødselsnummer),
+            "migreringslogg" to antall("SELECT COUNT(*) FROM migreringslogg WHERE fødselsnummer = :fodselsnummer", fødselsnummer),
             "pensjonsgivende_inntekt" to
                 antall(
                     "SELECT COUNT(*) FROM pensjonsgivende_inntekt p JOIN soknad s ON s.søknad_intern_dokument_id = p.søknad_intern_dokument_id WHERE s.fødselsnummer = :fodselsnummer",

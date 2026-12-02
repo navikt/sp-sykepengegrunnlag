@@ -6,7 +6,10 @@ import no.nav.helse.sykepenger.sykepengegrunnlag.domain.AOrdningsinntekt
 import no.nav.helse.sykepenger.sykepengegrunnlag.domain.AOrdningsoppslag
 import no.nav.helse.sykepenger.sykepengegrunnlag.domain.Arbeidsforholdoverstyring
 import no.nav.helse.sykepenger.sykepengegrunnlag.domain.Arbeidsgiverinntekt
+import no.nav.helse.sykepenger.sykepengegrunnlag.domain.Arbeidsgiverårsak
+import no.nav.helse.sykepenger.sykepengegrunnlag.domain.HendelseId
 import no.nav.helse.sykepenger.sykepengegrunnlag.domain.Identitetsnummer
+import no.nav.helse.sykepenger.sykepengegrunnlag.domain.InntektsdataFraSpleis
 import no.nav.helse.sykepenger.sykepengegrunnlag.domain.Inntektsmelding
 import no.nav.helse.sykepenger.sykepengegrunnlag.domain.InntektsmeldingId
 import no.nav.helse.sykepenger.sykepengegrunnlag.domain.Inntektsoverstyring
@@ -17,6 +20,7 @@ import no.nav.helse.sykepenger.sykepengegrunnlag.domain.OverstyringId
 import no.nav.helse.sykepenger.sykepengegrunnlag.domain.OverstyrtInntekt
 import no.nav.helse.sykepenger.sykepengegrunnlag.domain.PensjonsgivendeInntekt
 import no.nav.helse.sykepenger.sykepengegrunnlag.domain.RettighetskategoriId
+import no.nav.helse.sykepenger.sykepengegrunnlag.domain.Selvstendiginntekt
 import no.nav.helse.sykepenger.sykepengegrunnlag.domain.Skatteopplysning
 import no.nav.helse.sykepenger.sykepengegrunnlag.domain.Skjønnsfastsatt
 import no.nav.helse.sykepenger.sykepengegrunnlag.domain.Skjønnsfastsettelse
@@ -28,6 +32,7 @@ import no.nav.sykepenger.libs.testing.assertions.assertJsonEquals
 import no.nav.sykepenger.libs.testing.testdata.lagIdentitetsnummer
 import no.nav.sykepenger.libs.testing.testdata.lagOrganisasjonsnummer
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.BeforeEach
@@ -60,6 +65,182 @@ internal class PgSykepengegrunnlagRepositoryTest {
         TestDatabase.lagreGrunnlagFraBackfill(FØDSELSNUMMER, SKJÆRINGSTIDSPUNKT, Opphav.BACKFILL_SPLEIS)
 
         assertNull(finnNyesteUtenomBackfillOrNull())
+    }
+
+    @Test
+    fun `lagrer fastsatt tidspunkt for grunnlag vi fastsetter selv, også etter grunnbeløpsregulering`() {
+        val fastsatt = Instant.parse("2020-05-01T10:00:00Z")
+        val regulert = Instant.parse("2020-10-01T10:00:00Z")
+        val inntektsmelding = lagInntektsmelding()
+        val grunnlag =
+            Sykepengegrunnlag.fastsett(
+                fødselsnummer = Identitetsnummer.fraString(FØDSELSNUMMER),
+                skjæringstidspunkt = LocalDate.of(2020, 5, 1),
+                rettighetskategoriId = RETTIGHETSKATEGORI_ID,
+                arbeidsgivere = listOf(Arbeidsgiverinntekt.fraInntektsmelding(inntektsmelding)),
+                nå = fastsatt,
+            )
+        val endretGrunnlag = checkNotNull(grunnlag.grunnbeløpsreguler(nå = regulert))
+
+        lagre(grunnlag, listOf(inntektsmelding))
+        lagre(endretGrunnlag)
+
+        assertEquals(fastsatt, finnOrNull(grunnlag.id)?.fastsattTidspunkt)
+        assertEquals(regulert, finnOrNull(endretGrunnlag.id)?.fastsattTidspunkt)
+    }
+
+    @Test
+    fun `lagrer tidspunktet fra Spleis og inntektsmeldingen bare første gang`() {
+        val inntektsmelding = lagInntektsmelding()
+        val hendelseId = HendelseId(inntektsmelding.internDokumentId.uuid)
+        val faktaavklartInntekt =
+            InntektsdataFraSpleis(
+                hendelseId = hendelseId,
+                dato = LocalDate.of(2026, 1, 15),
+                beløp = BigDecimal("30000.00"),
+                tidsstempel = Instant.parse("2026-01-15T08:30:00Z"),
+            )
+        val arbeidsgiver =
+            Arbeidsgiverinntekt
+                .fraInntektsmelding(inntektsmelding)
+                .copy(
+                    faktaavklartInntekt = faktaavklartInntekt,
+                    årsak = Arbeidsgiverårsak.SØKNAD,
+                    omregnetÅrsinntektFraSpleis = BigDecimal("360000.00"),
+                    overstyrtInntekt =
+                        OverstyrtInntekt(
+                            OverstyringId(UUID.randomUUID()),
+                            BigDecimal("372000.00"),
+                            LocalDate.of(2026, 1, 16),
+                            Instant.parse("2026-01-16T08:30:00Z"),
+                        ),
+                    skjønnsfastsatt =
+                        Skjønnsfastsatt(
+                            SkjønnsfastsettelseId(UUID.randomUUID()),
+                            BigDecimal("400000.00"),
+                            LocalDate.of(2026, 1, 17),
+                            Instant.parse("2026-01-17T08:30:00Z"),
+                        ),
+                    skatteopplysninger =
+                        listOf(
+                            Skatteopplysning(
+                                måned = YearMonth.of(2025, 12),
+                                beløp = BigDecimal("30000.00"),
+                                type = Skatteopplysning.Inntekttype.LØNNSINNTEKT,
+                                fordel = "kontantytelse",
+                                beskrivelse = "fastloenn",
+                                hendelseId = hendelseId,
+                                tidsstempel = Instant.parse("2026-01-10T08:30:00Z"),
+                            ),
+                        ),
+                )
+        val fastsattTidspunkt = Instant.parse("2026-02-01T10:00:00Z")
+        val grunnlag = lagBackfill(fastsattTidspunkt, listOf(arbeidsgiver))
+
+        assertTrue(lagreBackfill(grunnlag, listOf(inntektsmelding)))
+        assertFalse(lagreBackfill(grunnlag, listOf(lagInntektsmelding())))
+
+        val lagret = checkNotNull(finnOrNull(grunnlag.id))
+        val lagretArbeidsgiver = lagret.arbeidsgivere.single()
+        assertEquals(fastsattTidspunkt, lagret.fastsattTidspunkt)
+        assertEquals(faktaavklartInntekt, lagretArbeidsgiver.faktaavklartInntekt)
+        assertEquals(Arbeidsgiverårsak.SØKNAD, lagretArbeidsgiver.årsak)
+        assertEquals(BigDecimal("360000.00"), lagretArbeidsgiver.omregnetÅrsinntektFraSpleis)
+        assertEquals(arbeidsgiver.overstyrtInntekt, lagretArbeidsgiver.overstyrtInntekt)
+        assertEquals(arbeidsgiver.skjønnsfastsatt, lagretArbeidsgiver.skjønnsfastsatt)
+        assertEquals(arbeidsgiver.skatteopplysninger, lagretArbeidsgiver.skatteopplysninger)
+        assertEquals(fastsattTidspunkt, TestDatabase.grunnlag().single().fastsattTidspunkt)
+        assertEquals(listOf(inntektsmelding.internDokumentId.uuid), TestDatabase.inntektsmeldinger().map { it.internDokumentId })
+        assertEquals(setOf(grunnlag.id), finnEksisterendeIder(setOf(grunnlag.id, Sykepengegrunnlag.Id(UUID.randomUUID()))))
+        assertEquals(emptySet<Sykepengegrunnlag.Id>(), finnEksisterendeIder(emptySet()))
+
+        TestDatabase.overskrivLagretFelt(grunnlag.id.uuid, "{backfillMetadata}", """{"fastsattTidspunkt":"2000-01-01T00:00:00Z"}""")
+        TestDatabase.fjernLagretFelt(grunnlag.id.uuid, "{arbeidsgivere,0,faktaavklartInntekt}")
+        TestDatabase.fjernLagretFelt(grunnlag.id.uuid, "{arbeidsgivere,0,arbeidsgiverårsak}")
+        TestDatabase.fjernLagretFelt(grunnlag.id.uuid, "{arbeidsgivere,0,omregnetÅrsinntektFraSpleis}")
+        TestDatabase.fjernLagretFelt(grunnlag.id.uuid, "{arbeidsgivere,0,overstyrtInntekt,dato}")
+        TestDatabase.fjernLagretFelt(grunnlag.id.uuid, "{arbeidsgivere,0,overstyrtInntekt,tidsstempel}")
+        TestDatabase.fjernLagretFelt(grunnlag.id.uuid, "{arbeidsgivere,0,skjønnsfastsatt,dato}")
+        TestDatabase.fjernLagretFelt(grunnlag.id.uuid, "{arbeidsgivere,0,skjønnsfastsatt,tidsstempel}")
+        TestDatabase.fjernLagretFelt(grunnlag.id.uuid, "{arbeidsgivere,0,skatteopplysninger,0,hendelseId}")
+        TestDatabase.fjernLagretFelt(grunnlag.id.uuid, "{arbeidsgivere,0,skatteopplysninger,0,tidsstempel}")
+
+        val eldreRad = checkNotNull(finnOrNull(grunnlag.id))
+        val eldreArbeidsgiver = eldreRad.arbeidsgivere.single()
+        assertEquals(fastsattTidspunkt, eldreRad.fastsattTidspunkt)
+        assertNull(eldreArbeidsgiver.faktaavklartInntekt)
+        assertNull(eldreArbeidsgiver.årsak)
+        assertNull(eldreArbeidsgiver.omregnetÅrsinntektFraSpleis)
+        assertEquals(arbeidsgiver.overstyrtInntekt?.copy(dato = null, tidsstempel = null), eldreArbeidsgiver.overstyrtInntekt)
+        assertEquals(arbeidsgiver.skjønnsfastsatt?.copy(dato = null, tidsstempel = null), eldreArbeidsgiver.skjønnsfastsatt)
+        assertNull(eldreArbeidsgiver.skatteopplysninger.single().hendelseId)
+        assertNull(eldreArbeidsgiver.skatteopplysninger.single().tidsstempel)
+    }
+
+    @Test
+    fun `sorterer historikken etter fastsatt tidspunkt fra Spleis`() {
+        val nyeste = lagBackfill(Instant.parse("2026-02-01T10:00:00Z"))
+        val eldre = lagBackfill(Instant.parse("2026-01-01T10:00:00Z"))
+        assertTrue(lagreBackfill(nyeste, emptyList()))
+        assertTrue(lagreBackfill(eldre, emptyList()))
+
+        val alle =
+            sessionOf(TestDatabase.dataSource).use { session ->
+                session.transaction { PgSykepengegrunnlagRepository(it).finnAlle(Identitetsnummer.fraString(FØDSELSNUMMER), SKJÆRINGSTIDSPUNKT) }
+            }
+        val nyesteFunnet =
+            sessionOf(TestDatabase.dataSource).use { session ->
+                session.transaction { PgSykepengegrunnlagRepository(it).finnNyesteOrNull(Identitetsnummer.fraString(FØDSELSNUMMER), SKJÆRINGSTIDSPUNKT) }
+            }
+
+        assertEquals(listOf(nyeste.id, eldre.id), alle.map { it.id })
+        assertEquals(nyeste.id, nyesteFunnet?.id)
+    }
+
+    @Test
+    fun `lagrer egne Spleis-beløp for selvstendig og bruker rotverdiene for eldre rader`() {
+        val søknad =
+            Søknad(
+                internDokumentId = InternDokumentId(UUID.randomUUID()),
+                søknadId = SøknadId(UUID.randomUUID()),
+                pensjonsgivendeInntekter = listOf(PensjonsgivendeInntekt(2024, true, 0, 0, 500000, 0)),
+                hentet = Instant.parse("2026-01-15T08:30:00Z"),
+            )
+        val selvstendig =
+            Selvstendiginntekt.fraLagring(
+                søknad = søknad,
+                anvendtGrunnbeløp = BigDecimal("12345.6789"),
+                årsinntekter = listOf(Selvstendiginntekt.Årsinntekt(2024, 500000, 124028)),
+                fastsattÅrsinntekt = BigDecimal("500000.00"),
+                beregningsgrunnlag = BigDecimal("480000.00"),
+            )
+        val grunnlag = lagBackfill(selvstendig = selvstendig)
+        assertTrue(lagreBackfill(grunnlag, emptyList(), søknad))
+
+        val lagret = checkNotNull(finnOrNull(grunnlag.id)).selvstendig!!
+        assertEquals(søknad, lagret.søknad)
+        assertEquals(selvstendig.anvendtGrunnbeløp, lagret.anvendtGrunnbeløp)
+        assertEquals(selvstendig.beregningsgrunnlag, lagret.beregningsgrunnlag)
+
+        TestDatabase.overskrivLagretFelt(grunnlag.id.uuid, "{grunnbeløp}", "99.99")
+        TestDatabase.overskrivLagretFelt(grunnlag.id.uuid, "{beregningsgrunnlag}", "88.88")
+        assertEquals(selvstendig.anvendtGrunnbeløp, checkNotNull(finnOrNull(grunnlag.id)).selvstendig!!.anvendtGrunnbeløp)
+        assertEquals(selvstendig.beregningsgrunnlag, checkNotNull(finnOrNull(grunnlag.id)).selvstendig!!.beregningsgrunnlag)
+
+        TestDatabase.overskrivLagretFelt(grunnlag.id.uuid, "{selvstendig,pensjonsgivendeInntekterFraSpleis}", """[{"inntektsår": 2024, "beløp": 500000.00}]""")
+        TestDatabase.overskrivLagretFelt(grunnlag.id.uuid, "{selvstendig,skjønnsfastsatt}", "null")
+        TestDatabase.overskrivLagretFelt(
+            grunnlag.id.uuid,
+            "{selvstendig,faktaavklartInntekt}",
+            """{"hendelseId": "${søknad.internDokumentId.uuid}", "dato": "2026-01-15", "beløp": 500000.00, "tidsstempel": "2026-01-15T08:30:00Z"}""",
+        )
+        assertEquals(selvstendig.årsinntekter, checkNotNull(finnOrNull(grunnlag.id)).selvstendig!!.årsinntekter)
+
+        TestDatabase.fjernLagretFelt(grunnlag.id.uuid, "{selvstendig,anvendtGrunnbeløp}")
+        TestDatabase.fjernLagretFelt(grunnlag.id.uuid, "{selvstendig,beregningsgrunnlag}")
+        val eldreRad = checkNotNull(finnOrNull(grunnlag.id)).selvstendig!!
+        assertEquals(BigDecimal("99.99"), eldreRad.anvendtGrunnbeløp)
+        assertEquals(BigDecimal("88.88"), eldreRad.beregningsgrunnlag)
     }
 
     @Test
@@ -340,6 +521,35 @@ internal class PgSykepengegrunnlagRepositoryTest {
         session.transaction { PgSykepengegrunnlagRepository(it).lagre(grunnlag, inntektsmeldinger, aOrdningsoppslag) }
     }
 
+    private fun lagreBackfill(
+        grunnlag: Sykepengegrunnlag,
+        inntektsmeldinger: List<Inntektsmelding>,
+        søknad: Søknad? = null,
+    ) = sessionOf(TestDatabase.dataSource).use { session ->
+        session.transaction { PgSykepengegrunnlagRepository(it).lagreBackfill(grunnlag, inntektsmeldinger, søknad) }
+    }
+
+    private fun lagBackfill(
+        fastsattTidspunkt: Instant = Instant.parse("2026-02-01T10:00:00Z"),
+        arbeidsgivere: List<Arbeidsgiverinntekt> = emptyList(),
+        selvstendig: Selvstendiginntekt? = null,
+        id: Sykepengegrunnlag.Id = Sykepengegrunnlag.Id(UUID.randomUUID()),
+    ) = Sykepengegrunnlag.fraSpleis(
+        id = id,
+        fødselsnummer = Identitetsnummer.fraString(FØDSELSNUMMER),
+        skjæringstidspunkt = SKJÆRINGSTIDSPUNKT,
+        rettighetskategoriId = RETTIGHETSKATEGORI_ID,
+        opphav = Opphav.BACKFILL_SPLEIS,
+        arbeidsgivere = arbeidsgivere,
+        selvstendig = selvstendig,
+        grunnbeløp = BigDecimal("12345.67"),
+        seksG = BigDecimal("74074.02"),
+        beregningsgrunnlag = BigDecimal("360000.00"),
+        sykepengegrunnlag = BigDecimal("360000.00"),
+        er6GBegrenset = false,
+        fastsattTidspunkt = fastsattTidspunkt,
+    )
+
     private fun lagInntektsmelding(mottattDato: Instant = Instant.now()) =
         Inntektsmelding(
             internDokumentId = InternDokumentId(UUID.randomUUID()),
@@ -353,6 +563,11 @@ internal class PgSykepengegrunnlagRepositoryTest {
     private fun finnOrNull(id: Sykepengegrunnlag.Id) =
         sessionOf(TestDatabase.dataSource).use { session ->
             session.transaction { PgSykepengegrunnlagRepository(it).finnOrNull(id) }
+        }
+
+    private fun finnEksisterendeIder(ider: Set<Sykepengegrunnlag.Id>) =
+        sessionOf(TestDatabase.dataSource).use { session ->
+            session.transaction { PgSykepengegrunnlagRepository(it).finnEksisterendeIder(ider) }
         }
 
     private fun Sykepengegrunnlag.somBackfill() =
@@ -370,6 +585,7 @@ internal class PgSykepengegrunnlagRepositoryTest {
             sykepengegrunnlag = sykepengegrunnlag,
             er6GBegrenset = er6GBegrenset,
             lovreferanser = lovreferanser,
+            fastsattTidspunkt = Instant.now(),
         )
 
     private fun lagArbeidsforholdoverstyring(

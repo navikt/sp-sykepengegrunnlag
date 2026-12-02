@@ -11,16 +11,16 @@ internal data class SykepengegrunnlagResultat(
     val sykepengegrunnlag: BigDecimal,
     val fastsatt: Fastsatt,
     val grunnbeløp: BigDecimal,
-    val grunnbeløpVirkningstidspunkt: LocalDate,
+    val grunnbeløpVirkningstidspunkt: LocalDate?,
     val seksG: BigDecimal,
     val arbeidsgivere: List<Arbeidsgiver>,
     val selvstendig: Selvstendig?,
 ) {
-    /** Som `fastsatt` i `sykepengegrunnlagsfakta` fra Spleis. `IInfotrygd` kommer med backfill av grunnlag fra Infotrygd. */
-    enum class Fastsatt { EtterHovedregel, EtterSkjønn }
+    /** Som `fastsatt` i `sykepengegrunnlagsfakta` fra Spleis. */
+    enum class Fastsatt { EtterHovedregel, EtterSkjønn, IInfotrygd }
 
     /** `SAKSBEHANDLER` når saksbehandler har korrigert inntekten. En skjønnsfastsatt inntekt beholder kilden, og beløpet står i `skjønnsfastsatt`. */
-    enum class Resultatkilde { INNTEKTSMELDING, A_ORDNINGEN, SAKSBEHANDLER }
+    enum class Resultatkilde { INNTEKTSMELDING, A_ORDNINGEN, SAKSBEHANDLER, INFOTRYGD }
 
     data class Arbeidsgiver(
         val orgnummer: Organisasjonsnummer,
@@ -48,9 +48,14 @@ internal data class SykepengegrunnlagResultat(
                 opphav = grunnlag.opphav,
                 beregningsgrunnlag = beløp(grunnlag.beregningsgrunnlag),
                 sykepengegrunnlag = beløp(grunnlag.sykepengegrunnlag),
-                fastsatt = if (grunnlag.erSkjønnsfastsatt) Fastsatt.EtterSkjønn else Fastsatt.EtterHovedregel,
+                fastsatt =
+                    when {
+                        grunnlag.opphav == Opphav.BACKFILL_INFOTRYGD -> Fastsatt.IInfotrygd
+                        grunnlag.erSkjønnsfastsatt -> Fastsatt.EtterSkjønn
+                        else -> Fastsatt.EtterHovedregel
+                    },
                 grunnbeløp = beløp(grunnlag.grunnbeløp),
-                grunnbeløpVirkningstidspunkt = Grunnbeløp.virkningstidspunktFor(grunnlag.grunnbeløp),
+                grunnbeløpVirkningstidspunkt = Grunnbeløp.virkningstidspunktOrNull(grunnlag.grunnbeløp),
                 seksG = beløp(grunnlag.seksG),
                 arbeidsgivere =
                     grunnlag.arbeidsgivere.map {
@@ -60,9 +65,11 @@ internal data class SykepengegrunnlagResultat(
                                 when {
                                     it.overstyrtInntekt != null -> Resultatkilde.SAKSBEHANDLER
                                     it.inntektskilde == Inntektskilde.INNTEKTSMELDING -> Resultatkilde.INNTEKTSMELDING
+                                    it.inntektskilde == Inntektskilde.INFOTRYGD -> Resultatkilde.INFOTRYGD
                                     else -> Resultatkilde.A_ORDNINGEN
                                 },
-                            omregnetÅrsinntekt = beløp(it.overstyrtEllerOmregnetÅrsinntekt),
+                            omregnetÅrsinntekt =
+                                beløp(it.omregnetÅrsinntektFraSpleis?.takeIf { grunnlag.opphav.erBackfill } ?: it.overstyrtEllerOmregnetÅrsinntekt),
                             skjønnsfastsatt = it.skjønnsfastsatt?.let { skjønnsfastsatt -> beløp(skjønnsfastsatt.årsinntekt) },
                             fastsattÅrsinntekt = beløp(it.fastsattÅrsinntekt),
                             deaktivert = it.deaktivert,
@@ -73,7 +80,7 @@ internal data class SykepengegrunnlagResultat(
                         Selvstendig(
                             beregningsgrunnlag = beløp(it.beregningsgrunnlag),
                             fastsattÅrsinntekt = beløp(it.fastsattÅrsinntekt),
-                            pensjonsgivendeInntekter = it.årsinntekter.map { årsinntekt -> PensjonsgivendeInntekt(årsinntekt.år, beløp(årsinntekt.beløp.toBigDecimal())) },
+                            pensjonsgivendeInntekter = it.årsinntekter.map { inntekt -> PensjonsgivendeInntekt(inntekt.år, beløp(inntekt.beløp.toBigDecimal())) },
                         )
                     },
             )

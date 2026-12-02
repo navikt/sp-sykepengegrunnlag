@@ -726,6 +726,7 @@ internal class SykepengegrunnlagTest {
                 sykepengegrunnlag = arbeidstaker.sykepengegrunnlag,
                 er6GBegrenset = arbeidstaker.er6GBegrenset,
                 lovreferanser = arbeidstaker.lovreferanser,
+                fastsattTidspunkt = arbeidstaker.fastsattTidspunkt,
             )
         }
     }

@@ -17,7 +17,7 @@ internal object TestDatabase {
 
     val dataSource: DataSource = database.dataSource
 
-    fun tøm() = database.tøm("sykepengegrunnlag", "a_ordningsoppslag", "inntektsmelding", "pensjonsgivende_inntekt", "soknad", "outbox")
+    fun tøm() = database.tøm("sykepengegrunnlag", "a_ordningsoppslag", "inntektsmelding", "pensjonsgivende_inntekt", "soknad", "outbox", "migreringslogg")
 
     data class Grunnlagsrad(
         val id: UUID,
@@ -27,9 +27,18 @@ internal object TestDatabase {
         val opphav: String,
         val beregningsgrunnlag: BigDecimal,
         val sykepengegrunnlag: BigDecimal,
-        val grunnbeløp: BigDecimal,
+        val grunnbeløp: BigDecimal?,
         val seksG: BigDecimal,
         val er6GBegrenset: Boolean,
+        val opprettet: Instant,
+        val fastsattTidspunkt: Instant,
+    )
+
+    data class Migreringsloggrad(
+        val id: UUID,
+        val fødselsnummer: String,
+        val antallFraSpleis: Int,
+        val antallNye: Int,
         val opprettet: Instant,
     )
 
@@ -112,7 +121,7 @@ internal object TestDatabase {
     fun grunnlag(): List<Grunnlagsrad> =
         liste(
             """
-            SELECT id, fødselsnummer, skjæringstidspunkt, rettighetskategori_id, opphav, opprettet,
+            SELECT id, fødselsnummer, skjæringstidspunkt, rettighetskategori_id, opphav, opprettet, fastsatt_tidspunkt,
                    (data ->> 'beregningsgrunnlag')::numeric AS beregningsgrunnlag,
                    (data ->> 'sykepengegrunnlag')::numeric AS sykepengegrunnlag,
                    (data ->> 'grunnbeløp')::numeric AS grunnbeløp,
@@ -130,9 +139,21 @@ internal object TestDatabase {
                 opphav = row.string("opphav"),
                 beregningsgrunnlag = row.bigDecimal("beregningsgrunnlag"),
                 sykepengegrunnlag = row.bigDecimal("sykepengegrunnlag"),
-                grunnbeløp = row.bigDecimal("grunnbeløp"),
+                grunnbeløp = row.bigDecimalOrNull("grunnbeløp"),
                 seksG = row.bigDecimal("seks_g"),
                 er6GBegrenset = row.boolean("er_6g_begrenset"),
+                opprettet = row.instant("opprettet"),
+                fastsattTidspunkt = row.instant("fastsatt_tidspunkt"),
+            )
+        }
+
+    fun migreringslogg(): List<Migreringsloggrad> =
+        liste("SELECT id, fødselsnummer, antall_fra_spleis, antall_nye, opprettet FROM migreringslogg ORDER BY opprettet, id") { row ->
+            Migreringsloggrad(
+                id = row.uuid("id"),
+                fødselsnummer = row.string("fødselsnummer"),
+                antallFraSpleis = row.int("antall_fra_spleis"),
+                antallNye = row.int("antall_nye"),
                 opprettet = row.instant("opprettet"),
             )
         }
@@ -297,8 +318,8 @@ internal object TestDatabase {
             session.run(
                 queryOf(
                     """
-                    INSERT INTO sykepengegrunnlag (id, fødselsnummer, skjæringstidspunkt, rettighetskategori_id, opphav, data)
-                    VALUES (:id, :fodselsnummer, :skjaeringstidspunkt, :rettighetskategoriId, :opphav, '{}'::jsonb)
+                    INSERT INTO sykepengegrunnlag (id, fødselsnummer, skjæringstidspunkt, rettighetskategori_id, opphav, fastsatt_tidspunkt, data)
+                    VALUES (:id, :fodselsnummer, :skjaeringstidspunkt, :rettighetskategoriId, :opphav, :fastsattTidspunkt, '{}'::jsonb)
                     """,
                     mapOf(
                         "id" to id,
@@ -306,6 +327,7 @@ internal object TestDatabase {
                         "skjaeringstidspunkt" to skjæringstidspunkt,
                         "rettighetskategoriId" to UUID.randomUUID(),
                         "opphav" to opphav.name,
+                        "fastsattTidspunkt" to Instant.now(),
                     ),
                 ).asUpdate,
             )

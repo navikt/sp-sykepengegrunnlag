@@ -161,7 +161,7 @@
           },
           "inntektskilde" : {
             "type" : "string",
-            "enum" : [ "INNTEKTSMELDING", "A_ORDNINGEN" ]
+            "enum" : [ "INNTEKTSMELDING", "A_ORDNINGEN", "INFOTRYGD" ]
           },
           "inntektsmeldingHentet" : {
             "type" : [ "string", "null" ],

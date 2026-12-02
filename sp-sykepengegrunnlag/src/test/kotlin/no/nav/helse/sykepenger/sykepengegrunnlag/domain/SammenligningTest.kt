@@ -187,6 +187,7 @@ internal class SammenligningTest {
             sykepengegrunnlag = beregningsgrunnlag.min(SEKS_G),
             er6GBegrenset = beregningsgrunnlag > SEKS_G,
             lovreferanser = emptyList(),
+            fastsattTidspunkt = FASTSATT_TIDSPUNKT,
         )
     }
 
@@ -214,6 +215,7 @@ internal class SammenligningTest {
             sykepengegrunnlag = beregningsgrunnlag,
             er6GBegrenset = false,
             lovreferanser = emptyList(),
+            fastsattTidspunkt = FASTSATT_TIDSPUNKT,
         )
     }
 
@@ -275,6 +277,7 @@ internal class SammenligningTest {
         val A2 = Organisasjonsnummer.fraString(lagOrganisasjonsnummer())
         val FØDSELSNUMMER = Identitetsnummer.fraString(lagIdentitetsnummer())
         val SKJÆRINGSTIDSPUNKT: LocalDate = LocalDate.of(2026, 1, 1)
+        val FASTSATT_TIDSPUNKT: Instant = Instant.parse("2026-02-01T10:00:00Z")
         val GRUNNBELØP = BigDecimal("130160")
         val SEKS_G = BigDecimal("780960")
     }

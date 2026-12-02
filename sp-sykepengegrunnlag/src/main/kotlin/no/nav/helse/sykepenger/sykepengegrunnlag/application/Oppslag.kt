@@ -25,6 +25,10 @@ internal interface Søknader {
     fun hent(internDokumentId: InternDokumentId): Søknad
 }
 
+internal fun interface Spleis {
+    fun hentSykepengegrunnlag(fødselsnummer: Identitetsnummer): List<SykepengegrunnlagFraSpleis>
+}
+
 internal interface AOrdningen {
     fun hentInntekterForSykepengegrunnlag(
         fødselsnummer: Identitetsnummer,

@@ -60,6 +60,8 @@ spec:
       value: http://sp-rettighetskategori
     - name: SPEDISJON_BASE_URL
       value: http://spedisjon
+    - name: SPLEIS_API_BASE_URL
+      value: http://spleis-api
     - name: TILGANGSMASKINEN_BASE_URL
       value: http://populasjonstilgangskontroll.tilgangsmaskin
   accessPolicy:
@@ -71,6 +73,7 @@ spec:
         - application: logging
           namespace: nais-system
         - application: spedisjon
+        - application: spleis-api
         - application: sp-rettighetskategori
         - application: populasjonstilgangskontroll
           namespace: tilgangsmaskin

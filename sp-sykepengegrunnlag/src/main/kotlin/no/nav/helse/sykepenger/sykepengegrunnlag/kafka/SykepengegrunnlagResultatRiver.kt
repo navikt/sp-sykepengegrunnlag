@@ -6,8 +6,7 @@ import com.github.navikt.tbd_libs.rapids_and_rivers_api.MessageContext
 import com.github.navikt.tbd_libs.rapids_and_rivers_api.MessageMetadata
 import com.github.navikt.tbd_libs.rapids_and_rivers_api.RapidsConnection
 import io.micrometer.core.instrument.MeterRegistry
-import kotliquery.sessionOf
-import no.nav.helse.sykepenger.sykepengegrunnlag.db.PgSykepengegrunnlagRepository
+import no.nav.helse.sykepenger.sykepengegrunnlag.application.Sykepengegrunnlagsoppslag
 import no.nav.helse.sykepenger.sykepengegrunnlag.domain.Identitetsnummer
 import no.nav.helse.sykepenger.sykepengegrunnlag.domain.Sykepengegrunnlag
 import no.nav.helse.sykepenger.sykepengegrunnlag.domain.SykepengegrunnlagResultat
@@ -16,12 +15,11 @@ import no.nav.sykepenger.libs.logging.loggError
 import no.nav.sykepenger.libs.logging.loggInfo
 import no.nav.sykepenger.libs.logging.medMdc
 import java.util.UUID
-import javax.sql.DataSource
 
-/** Svarer med grunnlaget for en sykepengegrunnlag-ID. Backfill ved ukjent ID kommer senere, til da svarer ikke tjenesten. */
+/** Svarer med grunnlaget for en ID, med valgfri backfill fra Spleis når ID-en er ukjent. */
 internal class SykepengegrunnlagResultatRiver(
     rapidsConnection: RapidsConnection,
-    private val dataSource: DataSource,
+    private val oppslag: Sykepengegrunnlagsoppslag,
 ) : River.PacketListener {
     init {
         River(rapidsConnection)
@@ -50,10 +48,7 @@ internal class SykepengegrunnlagResultatRiver(
         medMdc(MdcKey.IDENTITETSNUMMER to fødselsnummer.verdi) {
             loggInfo("Mottatt behov for $BEHOV", "sykepengegrunnlagId" to id.uuid.toString())
             try {
-                val grunnlag =
-                    sessionOf(dataSource).use { session ->
-                        session.transaction { PgSykepengegrunnlagRepository(it).finnOrNull(id) }
-                    }
+                val grunnlag = oppslag.finn(fødselsnummer, id)
                 if (grunnlag == null) {
                     loggError("Fant ikke sykepengegrunnlaget, svarer ikke på $BEHOV", "sykepengegrunnlagId" to id.uuid.toString())
                     return@medMdc

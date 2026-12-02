@@ -56,7 +56,7 @@ internal data class ApiOverstyrtInntekt(
     val årsinntekt: BigDecimal,
 )
 
-internal enum class ApiInntektskilde { INNTEKTSMELDING, A_ORDNINGEN }
+internal enum class ApiInntektskilde { INNTEKTSMELDING, A_ORDNINGEN, INFOTRYGD }
 
 internal data class ApiSkatteopplysning(
     val måned: YearMonth,
@@ -140,6 +140,7 @@ private fun Arbeidsgiverinntekt.tilApi() =
             when (inntektskilde) {
                 Inntektskilde.INNTEKTSMELDING -> ApiInntektskilde.INNTEKTSMELDING
                 Inntektskilde.A_ORDNINGEN -> ApiInntektskilde.A_ORDNINGEN
+                Inntektskilde.INFOTRYGD -> ApiInntektskilde.INFOTRYGD
             },
         inntektsmeldingInternDokumentId = inntektsmeldingInternDokumentId?.uuid,
         inntektsmeldingHentet = inntektsmeldingHentet,

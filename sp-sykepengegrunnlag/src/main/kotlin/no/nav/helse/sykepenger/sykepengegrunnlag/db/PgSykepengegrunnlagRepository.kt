@@ -6,7 +6,10 @@ import kotliquery.queryOf
 import no.nav.helse.sykepenger.sykepengegrunnlag.application.SykepengegrunnlagRepository
 import no.nav.helse.sykepenger.sykepengegrunnlag.domain.AOrdningsoppslag
 import no.nav.helse.sykepenger.sykepengegrunnlag.domain.Arbeidsgiverinntekt
+import no.nav.helse.sykepenger.sykepengegrunnlag.domain.Arbeidsgiverårsak
+import no.nav.helse.sykepenger.sykepengegrunnlag.domain.HendelseId
 import no.nav.helse.sykepenger.sykepengegrunnlag.domain.Identitetsnummer
+import no.nav.helse.sykepenger.sykepengegrunnlag.domain.InntektsdataFraSpleis
 import no.nav.helse.sykepenger.sykepengegrunnlag.domain.Inntektskilde
 import no.nav.helse.sykepenger.sykepengegrunnlag.domain.Inntektsmelding
 import no.nav.helse.sykepenger.sykepengegrunnlag.domain.InternDokumentId
@@ -48,11 +51,32 @@ internal class PgSykepengegrunnlagRepository(
         lagreGrunnlag(grunnlag)
     }
 
+    override fun finnEksisterendeIder(ider: Set<Sykepengegrunnlag.Id>): Set<Sykepengegrunnlag.Id> {
+        if (ider.isEmpty()) return emptySet()
+
+        @Language("PostgreSQL")
+        val sql = "SELECT id FROM sykepengegrunnlag WHERE id = ANY(CAST(:ider AS uuid[]))"
+        val idListe = ider.joinToString(prefix = "{", postfix = "}") { it.uuid.toString() }
+        return tx.run(queryOf(sql, mapOf("ider" to idListe)).map { Sykepengegrunnlag.Id(it.uuid("id")) }.asList).toSet()
+    }
+
+    override fun lagreBackfill(
+        grunnlag: Sykepengegrunnlag,
+        inntektsmeldinger: List<Inntektsmelding>,
+        søknad: Søknad?,
+    ): Boolean {
+        require(søknad?.internDokumentId == grunnlag.selvstendig?.søknad?.internDokumentId) { "Søknaden må samsvare med grunnlaget fra backfill" }
+        if (!lagreGrunnlagHvisNy(grunnlag)) return false
+        inntektsmeldinger.forEach { lagreInntektsmelding(grunnlag.fødselsnummer, it) }
+        søknad?.let { lagreSøknad(grunnlag.fødselsnummer, it) }
+        return true
+    }
+
     override fun finnOrNull(id: Sykepengegrunnlag.Id): Sykepengegrunnlag? {
         @Language("PostgreSQL")
         val sql =
             """
-            SELECT id, fødselsnummer, skjæringstidspunkt, rettighetskategori_id, opphav, data
+            SELECT id, fødselsnummer, skjæringstidspunkt, rettighetskategori_id, opphav, fastsatt_tidspunkt, data
             FROM sykepengegrunnlag
             WHERE id = :id
             """
@@ -66,11 +90,11 @@ internal class PgSykepengegrunnlagRepository(
         @Language("PostgreSQL")
         val sql =
             """
-            SELECT id, fødselsnummer, skjæringstidspunkt, rettighetskategori_id, opphav, data
+            SELECT id, fødselsnummer, skjæringstidspunkt, rettighetskategori_id, opphav, fastsatt_tidspunkt, data
             FROM sykepengegrunnlag
             WHERE fødselsnummer = :fodselsnummer
               AND skjæringstidspunkt = :skjaeringstidspunkt
-            ORDER BY opprettet DESC
+            ORDER BY fastsatt_tidspunkt DESC, opprettet DESC
             LIMIT 1
             """
         return tx.run(
@@ -91,12 +115,12 @@ internal class PgSykepengegrunnlagRepository(
         @Language("PostgreSQL")
         val sql =
             """
-            SELECT id, fødselsnummer, skjæringstidspunkt, rettighetskategori_id, opphav, data
+            SELECT id, fødselsnummer, skjæringstidspunkt, rettighetskategori_id, opphav, fastsatt_tidspunkt, data
             FROM sykepengegrunnlag
             WHERE fødselsnummer = :fodselsnummer
               AND skjæringstidspunkt = :skjaeringstidspunkt
               AND opphav NOT IN (:backfillSpleis, :backfillInfotrygd)
-            ORDER BY opprettet DESC
+            ORDER BY fastsatt_tidspunkt DESC, opprettet DESC
             LIMIT 1
             """
         return tx.run(
@@ -119,11 +143,11 @@ internal class PgSykepengegrunnlagRepository(
         @Language("PostgreSQL")
         val sql =
             """
-            SELECT id, fødselsnummer, skjæringstidspunkt, rettighetskategori_id, opphav, data
+            SELECT id, fødselsnummer, skjæringstidspunkt, rettighetskategori_id, opphav, fastsatt_tidspunkt, data
             FROM sykepengegrunnlag
             WHERE fødselsnummer = :fodselsnummer
               AND skjæringstidspunkt = :skjaeringstidspunkt
-            ORDER BY opprettet DESC
+            ORDER BY fastsatt_tidspunkt DESC, opprettet DESC
             """
         return tx.run(
             queryOf(
@@ -152,6 +176,7 @@ internal class PgSykepengegrunnlagRepository(
             sykepengegrunnlag = data.sykepengegrunnlag,
             er6GBegrenset = data.er6GBegrenset,
             lovreferanser = data.lovreferanser.map { it.tilLovreferanse() },
+            fastsattTidspunkt = instant("fastsatt_tidspunkt"),
         )
     }
 
@@ -169,24 +194,42 @@ internal class PgSykepengegrunnlagRepository(
                         type = Skatteopplysning.Inntekttype.valueOf(it.type),
                         fordel = it.fordel,
                         beskrivelse = it.beskrivelse,
+                        hendelseId = it.hendelseId?.let(::HendelseId),
+                        tidsstempel = it.tidsstempel,
                     )
                 },
             aOrdningsoppslagId = aOrdningsoppslagId?.let { AOrdningsoppslag.Id(it) },
             aOrdningenHentet = aOrdningenHentet,
             omregnetÅrsinntekt = omregnetÅrsinntekt,
-            overstyrtInntekt = overstyrtInntekt?.let { OverstyrtInntekt(OverstyringId(it.overstyringId), it.beløp) },
-            skjønnsfastsatt = skjønnsfastsatt?.let { Skjønnsfastsatt(SkjønnsfastsettelseId(it.skjønnsfastsettelseId), it.beløp) },
+            overstyrtInntekt =
+                overstyrtInntekt?.let {
+                    OverstyrtInntekt(OverstyringId(it.overstyringId), it.beløp, it.dato, it.tidsstempel)
+                },
+            skjønnsfastsatt =
+                skjønnsfastsatt?.let {
+                    Skjønnsfastsatt(SkjønnsfastsettelseId(it.skjønnsfastsettelseId), it.beløp, it.dato, it.tidsstempel)
+                },
             deaktivert = deaktivert,
+            faktaavklartInntekt = faktaavklartInntekt?.tilInntektsdataFraSpleis(),
+            årsak = arbeidsgiverårsak?.let(Arbeidsgiverårsak::valueOf),
+            omregnetÅrsinntektFraSpleis = omregnetÅrsinntektFraSpleis,
+        )
+
+    private fun InntektsdataFraSpleisDto.tilInntektsdataFraSpleis() =
+        InntektsdataFraSpleis(
+            hendelseId = HendelseId(hendelseId),
+            dato = dato,
+            beløp = beløp.tilDesimal(),
+            tidsstempel = tidsstempel,
         )
 
     private fun SelvstendiginntektDto.tilSelvstendiginntekt(grunnlag: SykepengegrunnlagDto) =
         Selvstendiginntekt.fraLagring(
             søknad = hentSøknad(this),
-            anvendtGrunnbeløp = grunnlag.grunnbeløp,
+            anvendtGrunnbeløp = anvendtGrunnbeløp ?: grunnlag.grunnbeløp,
             årsinntekter = pensjonsgivendeInntekter.map { Selvstendiginntekt.Årsinntekt(år = it.inntektsår, beløp = it.beløp, gjennomsnittligG = it.gjennomsnittligG) },
             fastsattÅrsinntekt = fastsattÅrsinntekt,
-            // For selvstendig næringsdrivende er beregningsgrunnlaget i sykepengegrunnlaget det samme som etter § 8-35.
-            beregningsgrunnlag = grunnlag.beregningsgrunnlag,
+            beregningsgrunnlag = beregningsgrunnlag ?: grunnlag.beregningsgrunnlag,
         )
 
     private fun LovreferanseDto.tilLovreferanse() =
@@ -348,27 +391,42 @@ internal class PgSykepengegrunnlagRepository(
         @Language("PostgreSQL")
         val sql =
             """
-            INSERT INTO sykepengegrunnlag (id, fødselsnummer, skjæringstidspunkt, rettighetskategori_id, opphav, data)
-            VALUES (:id, :fodselsnummer, :skjaeringstidspunkt, :rettighetskategoriId, :opphav, CAST(:data AS jsonb))
+            INSERT INTO sykepengegrunnlag (id, fødselsnummer, skjæringstidspunkt, rettighetskategori_id, opphav, fastsatt_tidspunkt, data)
+            VALUES (:id, :fodselsnummer, :skjaeringstidspunkt, :rettighetskategoriId, :opphav, :fastsattTidspunkt, CAST(:data AS jsonb))
             """
         tx.run(
             queryOf(
                 sql,
-                mapOf(
-                    "id" to grunnlag.id.uuid,
-                    "fodselsnummer" to grunnlag.fødselsnummer.verdi,
-                    "skjaeringstidspunkt" to grunnlag.skjæringstidspunkt,
-                    "rettighetskategoriId" to grunnlag.rettighetskategoriId.uuid,
-                    "opphav" to grunnlag.opphav.name,
-                    "data" to objectMapper.writeValueAsString(grunnlag.tilDto()),
-                ),
+                grunnlag.parametere(),
             ).asUpdate,
         )
     }
 
+    private fun lagreGrunnlagHvisNy(grunnlag: Sykepengegrunnlag): Boolean {
+        @Language("PostgreSQL")
+        val sql =
+            """
+            INSERT INTO sykepengegrunnlag (id, fødselsnummer, skjæringstidspunkt, rettighetskategori_id, opphav, fastsatt_tidspunkt, data)
+            VALUES (:id, :fodselsnummer, :skjaeringstidspunkt, :rettighetskategoriId, :opphav, :fastsattTidspunkt, CAST(:data AS jsonb))
+            ON CONFLICT (id) DO NOTHING
+            """
+        return tx.run(queryOf(sql, grunnlag.parametere()).asUpdate) == 1
+    }
+
+    private fun Sykepengegrunnlag.parametere() =
+        mapOf(
+            "id" to id.uuid,
+            "fodselsnummer" to fødselsnummer.verdi,
+            "skjaeringstidspunkt" to skjæringstidspunkt,
+            "rettighetskategoriId" to rettighetskategoriId.uuid,
+            "opphav" to opphav.name,
+            "fastsattTidspunkt" to fastsattTidspunkt,
+            "data" to objectMapper.writeValueAsString(tilDto()),
+        )
+
     private fun Sykepengegrunnlag.tilDto() =
         SykepengegrunnlagDto(
-            grunnbeløp = grunnbeløp.tilDesimal(),
+            grunnbeløp = grunnbeløp,
             beregningsgrunnlag = beregningsgrunnlag.tilDesimal(),
             sykepengegrunnlag = sykepengegrunnlag.tilDesimal(),
             seksG = seksG.tilDesimal(),
@@ -387,8 +445,14 @@ internal class PgSykepengegrunnlagRepository(
             aOrdningsoppslagId = aOrdningsoppslagId?.uuid,
             aOrdningenHentet = aOrdningenHentet,
             omregnetÅrsinntekt = omregnetÅrsinntekt.tilDesimal(),
-            overstyrtInntekt = overstyrtInntekt?.let { OverstyrtInntektDto(it.overstyringId.uuid, it.årsinntekt.tilDesimal()) },
-            skjønnsfastsatt = skjønnsfastsatt?.let { SkjønnsfastsattDto(it.skjønnsfastsettelseId.uuid, it.årsinntekt.tilDesimal()) },
+            overstyrtInntekt =
+                overstyrtInntekt?.let {
+                    OverstyrtInntektDto(it.overstyringId.uuid, it.årsinntekt.tilDesimal(), it.dato, it.tidsstempel)
+                },
+            skjønnsfastsatt =
+                skjønnsfastsatt?.let {
+                    SkjønnsfastsattDto(it.skjønnsfastsettelseId.uuid, it.årsinntekt.tilDesimal(), it.dato, it.tidsstempel)
+                },
             deaktivert = deaktivert,
             skatteopplysninger =
                 skatteopplysninger.map {
@@ -398,8 +462,21 @@ internal class PgSykepengegrunnlagRepository(
                         type = it.type.name,
                         fordel = it.fordel,
                         beskrivelse = it.beskrivelse,
+                        hendelseId = it.hendelseId?.uuid,
+                        tidsstempel = it.tidsstempel,
                     )
                 },
+            faktaavklartInntekt = faktaavklartInntekt?.tilDto(),
+            arbeidsgiverårsak = årsak?.name,
+            omregnetÅrsinntektFraSpleis = omregnetÅrsinntektFraSpleis?.tilDesimal(),
+        )
+
+    private fun InntektsdataFraSpleis.tilDto() =
+        InntektsdataFraSpleisDto(
+            hendelseId = hendelseId.uuid,
+            dato = dato,
+            beløp = beløp.tilDesimal(),
+            tidsstempel = tidsstempel,
         )
 
     private fun Selvstendiginntekt.tilDto() =
@@ -408,6 +485,8 @@ internal class PgSykepengegrunnlagRepository(
             søknadHentet = søknad.hentet,
             pensjonsgivendeInntekter = årsinntekter.map { PensjonsgivendeInntektDto(inntektsår = it.år, beløp = it.beløp, gjennomsnittligG = it.gjennomsnittligG) },
             fastsattÅrsinntekt = fastsattÅrsinntekt.tilDesimal(),
+            anvendtGrunnbeløp = anvendtGrunnbeløp,
+            beregningsgrunnlag = beregningsgrunnlag.tilDesimal(),
         )
 
     private fun Lovreferanse.tilDto() =
@@ -451,16 +530,23 @@ private data class ArbeidsgiverinntektDto(
     val skjønnsfastsatt: SkjønnsfastsattDto? = null,
     val deaktivert: Boolean = false,
     val skatteopplysninger: List<SkatteopplysningDto>,
+    val faktaavklartInntekt: InntektsdataFraSpleisDto? = null,
+    val arbeidsgiverårsak: String? = null,
+    val omregnetÅrsinntektFraSpleis: BigDecimal? = null,
 )
 
 private data class OverstyrtInntektDto(
     val overstyringId: UUID,
     val beløp: BigDecimal,
+    val dato: LocalDate? = null,
+    val tidsstempel: Instant? = null,
 )
 
 private data class SkjønnsfastsattDto(
     val skjønnsfastsettelseId: UUID,
     val beløp: BigDecimal,
+    val dato: LocalDate? = null,
+    val tidsstempel: Instant? = null,
 )
 
 private data class SkatteopplysningDto(
@@ -469,6 +555,15 @@ private data class SkatteopplysningDto(
     val type: String,
     val fordel: String,
     val beskrivelse: String,
+    val hendelseId: UUID? = null,
+    val tidsstempel: Instant? = null,
+)
+
+private data class InntektsdataFraSpleisDto(
+    val hendelseId: UUID,
+    val dato: LocalDate,
+    val beløp: BigDecimal,
+    val tidsstempel: Instant,
 )
 
 private data class SelvstendiginntektDto(
@@ -476,6 +571,8 @@ private data class SelvstendiginntektDto(
     val søknadHentet: Instant,
     val pensjonsgivendeInntekter: List<PensjonsgivendeInntektDto>,
     val fastsattÅrsinntekt: BigDecimal,
+    val anvendtGrunnbeløp: BigDecimal? = null,
+    val beregningsgrunnlag: BigDecimal? = null,
 )
 
 private data class PensjonsgivendeInntektDto(

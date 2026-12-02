@@ -49,12 +49,26 @@ internal class PgTransaksjonProviderTest {
         assertThrows<IllegalStateException> {
             transaksjoner.transaksjon {
                 it.lagreMedMelding(lagGrunnlag())
+                it.migreringslogg.loggfør(Identitetsnummer.fraString(FØDSELSNUMMER), antallFraSpleis = 2, antallNye = 1)
                 error("Feiler etter at grunnlaget og meldingen er skrevet")
             }
         }
 
         assertNull(finnNyeste())
         assertEquals(emptyList<TestDatabase.Outboxrad>(), TestDatabase.outbox())
+        assertEquals(emptyList<TestDatabase.Migreringsloggrad>(), TestDatabase.migreringslogg())
+    }
+
+    @Test
+    fun `lagrer migreringsloggen i transaksjonen`() {
+        transaksjoner.transaksjon {
+            it.migreringslogg.loggfør(Identitetsnummer.fraString(FØDSELSNUMMER), antallFraSpleis = 3, antallNye = 2)
+        }
+
+        val rad = TestDatabase.migreringslogg().single()
+        assertEquals(FØDSELSNUMMER, rad.fødselsnummer)
+        assertEquals(3, rad.antallFraSpleis)
+        assertEquals(2, rad.antallNye)
     }
 
     private fun Transaksjonskontekst.lagreMedMelding(grunnlag: Sykepengegrunnlag) {

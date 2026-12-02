@@ -5,6 +5,7 @@ import no.nav.helse.sykepenger.sykepengegrunnlag.TestDatabase
 import no.nav.helse.sykepenger.sykepengegrunnlag.client.inntektskomponenten.FakeInntektskomponenten
 import no.nav.helse.sykepenger.sykepengegrunnlag.client.rettighetskategori.FakeRettighetskategori
 import no.nav.helse.sykepenger.sykepengegrunnlag.client.spedisjon.FakeSpedisjon
+import no.nav.helse.sykepenger.sykepengegrunnlag.client.spleis.FakeSpleis
 import no.nav.helse.sykepenger.sykepengegrunnlag.registrerRivers
 import no.nav.sykepenger.libs.leaderelection.LeaderElection
 import no.nav.sykepenger.libs.outbox.OutboxPubliseringsjobb
@@ -168,10 +169,33 @@ internal class SykepengegrunnlagResultatRiverTest {
     }
 
     @Test
-    fun `svarer ikke når ID-en er ukjent`() {
+    fun `svarer ikke når ID-en er ukjent og backfill er av`() {
         rapid.sendTestMessage(lagResultatbehov(UUID.randomUUID().toString()), FØDSELSNUMMER)
 
         assertEquals(0, rapid.inspektør.size)
+    }
+
+    @Test
+    fun `svarer i samme behandling når backfill finner den ukjente ID-en`() {
+        val spleis = FakeSpleis()
+        val id = spleis.lagInfotrygdgrunnlag(FØDSELSNUMMER, felt = mapOf("grunnbeløp" to 93634, "seksG" to 561804))
+        val rapid =
+            TestRapid().apply {
+                registrerRivers(TestDatabase.dataSource, spedisjon.client, rettighetskategori.client, inntektskomponenten.client, spleis.client)
+            }
+
+        rapid.sendTestMessage(lagResultatbehov(id.toString()), FØDSELSNUMMER)
+
+        assertEquals(1, rapid.inspektør.size)
+        val resultat =
+            rapid.inspektør
+                .message(0)
+                .path("@løsning")
+                .path("SykepengegrunnlagResultat")
+        assertEquals("backfill_infotrygd", resultat.path("opphav").asString())
+        assertEquals("IInfotrygd", resultat.path("fastsatt").asString())
+        assertEquals(420000, resultat.path("sykepengegrunnlag").asInt())
+        assertEquals(93634, resultat.path("grunnbeløp").asInt())
     }
 
     private fun fastsett(vararg arbeidsgivere: String): String {

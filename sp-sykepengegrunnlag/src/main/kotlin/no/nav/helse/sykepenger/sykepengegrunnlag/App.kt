@@ -15,18 +15,23 @@ import com.github.navikt.tbd_libs.spedisjon.SpedisjonClient
 import io.ktor.server.application.ApplicationStopped
 import no.nav.helse.rapids_rivers.RapidApplication
 import no.nav.helse.sykepenger.sykepengegrunnlag.api.configureRestApi
+import no.nav.helse.sykepenger.sykepengegrunnlag.application.Spleis
+import no.nav.helse.sykepenger.sykepengegrunnlag.application.SykepengegrunnlagBackfill
 import no.nav.helse.sykepenger.sykepengegrunnlag.application.Sykepengegrunnlagsendring
 import no.nav.helse.sykepenger.sykepengegrunnlag.application.Sykepengegrunnlagsfastsettelse
+import no.nav.helse.sykepenger.sykepengegrunnlag.application.Sykepengegrunnlagsoppslag
 import no.nav.helse.sykepenger.sykepengegrunnlag.client.inntektskomponenten.InntektskomponentenClient
 import no.nav.helse.sykepenger.sykepengegrunnlag.client.rettighetskategori.RettighetskategoriClient
 import no.nav.helse.sykepenger.sykepengegrunnlag.client.spedisjon.SpedisjonInntektsmeldinger
 import no.nav.helse.sykepenger.sykepengegrunnlag.client.spedisjon.SpedisjonSøknader
+import no.nav.helse.sykepenger.sykepengegrunnlag.client.spleis.SpleisClient
 import no.nav.helse.sykepenger.sykepengegrunnlag.db.PgSykepengegrunnlagshistorikk
 import no.nav.helse.sykepenger.sykepengegrunnlag.db.PgTransaksjonProvider
 import no.nav.helse.sykepenger.sykepengegrunnlag.kafka.GrunnbeløpsreguleringRiver
 import no.nav.helse.sykepenger.sykepengegrunnlag.kafka.KorrigertInntektsmeldingRiver
 import no.nav.helse.sykepenger.sykepengegrunnlag.kafka.OverstyrArbeidsforholdRiver
 import no.nav.helse.sykepenger.sykepengegrunnlag.kafka.OverstyrInntektOgRefusjonRiver
+import no.nav.helse.sykepenger.sykepengegrunnlag.kafka.PersonAvstemmingRiver
 import no.nav.helse.sykepenger.sykepengegrunnlag.kafka.SammenligningRiver
 import no.nav.helse.sykepenger.sykepengegrunnlag.kafka.SkjønnsmessigFastsettelseRiver
 import no.nav.helse.sykepenger.sykepengegrunnlag.kafka.SykepengegrunnlagResultatRiver
@@ -49,6 +54,12 @@ private val logger = navngittLogger("no.nav.helse.sykepenger.sykepengegrunnlag.A
 fun main() {
     val env = System.getenv()
     val tokenProvider = createAzureTokenClientFromEnvironment(env)
+    val spleis =
+        if (env["SYKEPENGEGRUNNLAG_BACKFILL_AKTIVERT"]?.toBooleanStrict() == true) {
+            SpleisClient.fraMiljø(env, tokenProvider)
+        } else {
+            null
+        }
     launchApplication(
         env = env,
         kafkaConfig = AivenConfig.default,
@@ -63,6 +74,7 @@ fun main() {
         inntektskomponentenClient = InntektskomponentenClient.fraMiljø(env, tokenProvider),
         personProvider = ValkeyPersonPseudoIdProvider.fraEnv("personpseudoid", env),
         tilgangskontroll = PopulasjonstilgangConfig.fraEnv(env).tilgangsmaskinenClient(TexasClient.fromEnv()),
+        spleis = spleis,
     )
 }
 
@@ -74,6 +86,7 @@ internal fun launchApplication(
     inntektskomponentenClient: InntektskomponentenClient,
     personProvider: PersonPseudoIdProvider,
     tilgangskontroll: PopulasjonstilgangskontrollProvider,
+    spleis: Spleis? = null,
 ) {
     val databaseConfig = DatabaseConfig.fraEnv(env)
     logger.info("Migrerer database")
@@ -97,7 +110,7 @@ internal fun launchApplication(
                 }
             },
         ).apply {
-            registrerRivers(dataSource, spedisjonClient, rettighetskategoriClient, inntektskomponentenClient)
+            registrerRivers(dataSource, spedisjonClient, rettighetskategoriClient, inntektskomponentenClient, spleis)
             val leaderElection = NaisLeaderElection(electorSseUrl = env.getValue("ELECTOR_SSE_URL"), hostname = env.getValue("HOSTNAME"))
             register(NaisLeaderElectionStatusListener(leaderElection))
             register(OutboxPubliseringsjobb(dataSource, this, leaderElection))
@@ -134,8 +147,18 @@ internal fun RapidsConnection.registrerRivers(
     spedisjonClient: SpedisjonClient,
     rettighetskategoriClient: RettighetskategoriClient,
     inntektskomponentenClient: InntektskomponentenClient,
+    spleis: Spleis? = null,
 ) {
     val transaksjoner = PgTransaksjonProvider(dataSource)
+    val backfill =
+        spleis?.let {
+            SykepengegrunnlagBackfill(
+                transaksjoner = transaksjoner,
+                spleis = it,
+                inntektsmeldinger = SpedisjonInntektsmeldinger(spedisjonClient),
+                søknader = SpedisjonSøknader(spedisjonClient),
+            )
+        }
     SykepengegrunnlagRiver(
         this,
         Sykepengegrunnlagsfastsettelse(
@@ -146,7 +169,8 @@ internal fun RapidsConnection.registrerRivers(
             aOrdningen = inntektskomponentenClient,
         ),
     )
-    SykepengegrunnlagResultatRiver(this, dataSource)
+    SykepengegrunnlagResultatRiver(this, Sykepengegrunnlagsoppslag(transaksjoner, backfill))
+    backfill?.let { PersonAvstemmingRiver(this, it) }
     SammenligningRiver(this, dataSource)
     val endring = Sykepengegrunnlagsendring(transaksjoner, SpedisjonInntektsmeldinger(spedisjonClient))
     SkjønnsmessigFastsettelseRiver(this, endring)

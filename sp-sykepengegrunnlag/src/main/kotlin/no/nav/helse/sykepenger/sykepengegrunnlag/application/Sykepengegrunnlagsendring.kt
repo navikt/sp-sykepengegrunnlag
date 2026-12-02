@@ -52,6 +52,8 @@ internal class Sykepengegrunnlagsendring(
                 val forrige =
                     kontekst.sykepengegrunnlag.finnNyesteOrNull(fødselsnummer, skjæringstidspunkt)
                         ?: return@transaksjon Endringsutfall.IngenGrunnlag(opphav)
+                // Spleis endrer bare Grunnlagsdata, ikke InfotrygdVilkårsgrunnlag (VilkårsgrunnlagHistorikk).
+                if (forrige.opphav == Opphav.BACKFILL_INFOTRYGD) return@transaksjon Endringsutfall.IngenEndring(opphav, forrige)
                 val nytt = endring(forrige) ?: return@transaksjon Endringsutfall.IngenEndring(opphav, forrige)
                 kontekst.sykepengegrunnlag.lagre(nytt, inntektsmeldinger, aOrdningsoppslag = null)
                 nytt.hendelser.forEach { kontekst.outbox.leggTil(it.fødselsnummer.verdi, it.tilMelding()) }

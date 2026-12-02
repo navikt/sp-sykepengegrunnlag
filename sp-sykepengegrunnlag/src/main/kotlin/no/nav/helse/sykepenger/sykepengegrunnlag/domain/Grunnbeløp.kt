@@ -106,8 +106,10 @@ internal object Grunnbeløp {
 
     /** Kopiert fra `Grunnbeløp.virkningstidspunktFor` i Spleis: datoen grunnbeløpet med dette beløpet gjelder fra. */
     fun virkningstidspunktFor(beløp: BigDecimal): LocalDate =
-        grunnbeløp.find { it.beløp.compareTo(beløp) == 0 }?.virkningsdato
+        virkningstidspunktOrNull(beløp)
             ?: throw IllegalArgumentException("$beløp er ikke et grunnbeløp")
+
+    fun virkningstidspunktOrNull(beløp: BigDecimal): LocalDate? = grunnbeløp.find { it.beløp.compareTo(beløp) == 0 }?.virkningsdato
 
     /** Gjennomsnittlig grunnbeløp i året, vektet med antall måneder hvert grunnbeløp gjaldt. Regnes med `Double` som i Spleis. */
     fun snitt(år: Int): Int =

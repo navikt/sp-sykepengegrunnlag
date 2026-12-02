@@ -102,6 +102,7 @@ internal class SykepengegrunnlagRiver(
                     InternDokumentId(UUID.fromString(path("inntektsmeldingMeldingsreferanseId").asString())),
                 )
             Inntektskilde.A_ORDNINGEN -> Sykepengegrunnlagsbehov.Arbeidsgiver(orgnummer, inntektskilde, null)
+            Inntektskilde.INFOTRYGD -> error("Infotrygd er ikke en inntektskilde ved fastsettelse")
         }
     }
 

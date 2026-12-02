@@ -4,6 +4,7 @@ import no.nav.helse.sykepenger.sykepengegrunnlag.domain.AOrdningsoppslag
 import no.nav.helse.sykepenger.sykepengegrunnlag.domain.Identitetsnummer
 import no.nav.helse.sykepenger.sykepengegrunnlag.domain.Inntektsmelding
 import no.nav.helse.sykepenger.sykepengegrunnlag.domain.Sykepengegrunnlag
+import no.nav.helse.sykepenger.sykepengegrunnlag.domain.Søknad
 import java.time.LocalDate
 
 internal interface SykepengegrunnlagRepository {
@@ -15,6 +16,14 @@ internal interface SykepengegrunnlagRepository {
 
     /** Finner grunnlaget med ID-en, også fra backfill. */
     fun finnOrNull(id: Sykepengegrunnlag.Id): Sykepengegrunnlag?
+
+    fun finnEksisterendeIder(ider: Set<Sykepengegrunnlag.Id>): Set<Sykepengegrunnlag.Id>
+
+    fun lagreBackfill(
+        grunnlag: Sykepengegrunnlag,
+        inntektsmeldinger: List<Inntektsmelding>,
+        søknad: Søknad?,
+    ): Boolean
 
     /** Endringer bygger på det nyeste grunnlaget, også når det kommer fra backfill. */
     fun finnNyesteOrNull(

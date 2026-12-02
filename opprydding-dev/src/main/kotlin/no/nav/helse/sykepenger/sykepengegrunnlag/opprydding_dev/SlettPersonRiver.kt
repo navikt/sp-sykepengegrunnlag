@@ -51,6 +51,7 @@ internal class SlettPersonRiver(
             SLETT_PENSJONSGIVENDE_INNTEKTER,
             SLETT_SØKNADER,
             SLETT_OUTBOX,
+            SLETT_MIGRERINGSLOGG,
         ).forEach { sql ->
             tx.run(queryOf(sql, mapOf("fodselsnummer" to fødselsnummer)).asUpdate)
         }
@@ -84,5 +85,8 @@ internal class SlettPersonRiver(
 
         @Language("PostgreSQL")
         const val SLETT_OUTBOX = "DELETE FROM outbox WHERE fodselsnummer = :fodselsnummer"
+
+        @Language("PostgreSQL")
+        const val SLETT_MIGRERINGSLOGG = "DELETE FROM migreringslogg WHERE fødselsnummer = :fodselsnummer"
     }
 }

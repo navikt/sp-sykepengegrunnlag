@@ -102,6 +102,23 @@ internal class Selvstendiginntekt private constructor(
             beregningsgrunnlag: BigDecimal,
         ) = Selvstendiginntekt(søknad, anvendtGrunnbeløp, årsinntekter, fastsattÅrsinntekt, beregningsgrunnlag)
 
+        fun fraSpleis(
+            søknad: Søknad,
+            anvendtGrunnbeløp: BigDecimal,
+            beregningsgrunnlag: BigDecimal,
+        ): Selvstendiginntekt {
+            // Spleis beholder inntektsdata fra søknaden ved G-regulering. Gjennomsnittet etter § 8-35
+            // bruker i stedet det anvendte grunnbeløpet (SelvstendigFaktaavklartInntekt.grunnbeløpsjustertGjennomsnitt).
+            val årsberegninger = søknad.pensjonsgivendeInntekter.map { Årsberegning(it.år, it.sum) }
+            return Selvstendiginntekt(
+                søknad = søknad,
+                anvendtGrunnbeløp = anvendtGrunnbeløp,
+                årsinntekter = årsberegninger.map { Årsinntekt(it.år, it.beløp, it.snitt) },
+                fastsattÅrsinntekt = årsberegninger.summer { it.grunnbeløpsjustertGjennomsnitt(anvendtGrunnbeløp.toDouble()) },
+                beregningsgrunnlag = beregningsgrunnlag,
+            )
+        }
+
         private fun List<Årsberegning>.summer(beløp: (Årsberegning) -> Double) = sumOf(beløp).toInt().toBigDecimal()
     }
 
@@ -138,6 +155,8 @@ internal data class Skatteopplysning(
     val type: Inntekttype,
     val fordel: String,
     val beskrivelse: String,
+    val hendelseId: HendelseId? = null,
+    val tidsstempel: Instant? = null,
 ) {
     enum class Inntekttype(
         private val inntektskomponenten: String,
@@ -168,6 +187,8 @@ internal data class Skjønnsfastsettelse(
 internal data class Skjønnsfastsatt(
     val skjønnsfastsettelseId: SkjønnsfastsettelseId,
     val årsinntekt: BigDecimal,
+    val dato: LocalDate? = null,
+    val tidsstempel: Instant? = null,
 )
 
 @JvmInline
@@ -184,6 +205,8 @@ internal data class Inntektsoverstyring(
 internal data class OverstyrtInntekt(
     val overstyringId: OverstyringId,
     val årsinntekt: BigDecimal,
+    val dato: LocalDate? = null,
+    val tidsstempel: Instant? = null,
 )
 
 /** Saksbehandler har deaktivert eller aktivert ett arbeidsforhold i grunnlaget. */
@@ -205,6 +228,9 @@ internal data class Arbeidsgiverinntekt(
     val skjønnsfastsatt: Skjønnsfastsatt?,
     /** Saksbehandler har deaktivert arbeidsforholdet. Det er med i grunnlaget, men inntekten teller ikke med, som `deaktiverteArbeidsforhold` i Spleis. */
     val deaktivert: Boolean,
+    val faktaavklartInntekt: InntektsdataFraSpleis? = null,
+    val årsak: Arbeidsgiverårsak? = null,
+    val omregnetÅrsinntektFraSpleis: BigDecimal? = null,
 ) {
     /** Det Spleis kaller `omregnetÅrsinntekt` i `ArbeidsgiverInntektsopplysning`: overstyrt inntekt, ellers omregnet årsinntekt. */
     val overstyrtEllerOmregnetÅrsinntekt = overstyrtInntekt?.årsinntekt ?: omregnetÅrsinntekt
@@ -276,6 +302,7 @@ internal data class Arbeidsgiverinntekt(
 internal enum class Inntektskilde {
     INNTEKTSMELDING,
     A_ORDNINGEN,
+    INFOTRYGD,
 }
 
 /** Det Spleis ber om i behovet `Sykepengegrunnlag`. */
@@ -317,6 +344,7 @@ internal enum class Opphav {
     ;
 
     val iMeldinger get() = name.lowercase()
+    val erBackfill get() = this == BACKFILL_SPLEIS || this == BACKFILL_INFOTRYGD
 }
 
 /**
@@ -338,6 +366,7 @@ internal class Sykepengegrunnlag private constructor(
     val sykepengegrunnlag: BigDecimal,
     val er6GBegrenset: Boolean,
     val lovreferanser: List<Lovreferanse>,
+    val fastsattTidspunkt: Instant,
 ) {
     @JvmInline
     value class Id(
@@ -451,6 +480,7 @@ internal class Sykepengegrunnlag private constructor(
             selvstendig = selvstendig?.let { Selvstendiginntekt.fastsett(it.søknad, anvendtGrunnbeløp = nyttGrunnbeløp) },
             grunnbeløp = nyttGrunnbeløp,
             seksG = nySeksG,
+            fastsattTidspunkt = nå,
         )
     }
 
@@ -512,6 +542,7 @@ internal class Sykepengegrunnlag private constructor(
         selvstendig: Selvstendiginntekt? = this.selvstendig,
         grunnbeløp: BigDecimal = this.grunnbeløp,
         seksG: BigDecimal = this.seksG,
+        fastsattTidspunkt: Instant = Instant.now(),
     ): Sykepengegrunnlag =
         nytt(
             fødselsnummer = fødselsnummer,
@@ -523,6 +554,7 @@ internal class Sykepengegrunnlag private constructor(
             grunnbeløp = grunnbeløp,
             seksG = seksG,
             lovreferanser = lovreferanser,
+            fastsattTidspunkt = fastsattTidspunkt,
         ).also {
             it._hendelser.add(
                 EndretSykepengegrunnlag(
@@ -537,7 +569,10 @@ internal class Sykepengegrunnlag private constructor(
         }
 
     init {
-        check(arbeidsgivere.isNotEmpty() != (selvstendig != null)) { "Sykepengegrunnlaget må ha enten arbeidsgivere eller selvstendig næringsdrivende" }
+        // Spleis kan ha historiske grunnlag uten inntektskildene vi krever ved ny fastsettelse.
+        if (!opphav.erBackfill) {
+            check(arbeidsgivere.isNotEmpty() != (selvstendig != null)) { "Sykepengegrunnlaget må ha enten arbeidsgivere eller selvstendig næringsdrivende" }
+        }
         check(arbeidsgivere.distinctBy { it.orgnummer }.size == arbeidsgivere.size) { "Sykepengegrunnlaget har duplikate orgnumre" }
     }
 
@@ -555,6 +590,7 @@ internal class Sykepengegrunnlag private constructor(
             arbeidsgivere = arbeidsgivere,
             selvstendig = null,
             grunnbeløp = gjeldendeGrunnbeløp(skjæringstidspunkt, nå),
+            fastsattTidspunkt = nå,
         )
 
         fun fastsettForSelvstendig(
@@ -572,6 +608,7 @@ internal class Sykepengegrunnlag private constructor(
                 arbeidsgivere = emptyList(),
                 selvstendig = Selvstendiginntekt.fastsett(søknad, anvendtGrunnbeløp = grunnbeløp),
                 grunnbeløp = grunnbeløp,
+                fastsattTidspunkt = nå,
             )
         }
 
@@ -589,6 +626,7 @@ internal class Sykepengegrunnlag private constructor(
             sykepengegrunnlag: BigDecimal,
             er6GBegrenset: Boolean,
             lovreferanser: List<Lovreferanse>,
+            fastsattTidspunkt: Instant,
         ) = Sykepengegrunnlag(
             id = id,
             fødselsnummer = fødselsnummer,
@@ -603,7 +641,42 @@ internal class Sykepengegrunnlag private constructor(
             sykepengegrunnlag = sykepengegrunnlag,
             er6GBegrenset = er6GBegrenset,
             lovreferanser = lovreferanser,
+            fastsattTidspunkt = fastsattTidspunkt,
         )
+
+        fun fraSpleis(
+            id: Id,
+            fødselsnummer: Identitetsnummer,
+            skjæringstidspunkt: LocalDate,
+            rettighetskategoriId: RettighetskategoriId,
+            opphav: Opphav,
+            arbeidsgivere: List<Arbeidsgiverinntekt>,
+            selvstendig: Selvstendiginntekt?,
+            grunnbeløp: BigDecimal,
+            seksG: BigDecimal,
+            beregningsgrunnlag: BigDecimal,
+            sykepengegrunnlag: BigDecimal,
+            er6GBegrenset: Boolean,
+            fastsattTidspunkt: Instant,
+        ): Sykepengegrunnlag {
+            require(opphav.erBackfill)
+            return Sykepengegrunnlag(
+                id,
+                fødselsnummer,
+                skjæringstidspunkt,
+                rettighetskategoriId,
+                opphav,
+                arbeidsgivere,
+                selvstendig,
+                grunnbeløp,
+                seksG,
+                beregningsgrunnlag,
+                sykepengegrunnlag,
+                er6GBegrenset,
+                emptyList(),
+                fastsattTidspunkt,
+            )
+        }
 
         private fun beregn(
             fødselsnummer: Identitetsnummer,
@@ -612,6 +685,7 @@ internal class Sykepengegrunnlag private constructor(
             arbeidsgivere: List<Arbeidsgiverinntekt>,
             selvstendig: Selvstendiginntekt?,
             grunnbeløp: BigDecimal,
+            fastsattTidspunkt: Instant,
         ): Sykepengegrunnlag =
             nytt(
                 fødselsnummer = fødselsnummer,
@@ -622,6 +696,7 @@ internal class Sykepengegrunnlag private constructor(
                 selvstendig = selvstendig,
                 grunnbeløp = grunnbeløp,
                 seksG = grunnbeløp * SEKS_G,
+                fastsattTidspunkt = fastsattTidspunkt,
                 lovreferanser =
                     listOfNotNull(
                         Lovreferanse.`§ 8-28 tredje avsnitt, bokstav a`().takeIf { arbeidsgivere.any { it.inntektskilde == Inntektskilde.A_ORDNINGEN } },
@@ -640,6 +715,7 @@ internal class Sykepengegrunnlag private constructor(
             grunnbeløp: BigDecimal,
             seksG: BigDecimal,
             lovreferanser: List<Lovreferanse>,
+            fastsattTidspunkt: Instant,
         ): Sykepengegrunnlag {
             val beregningsgrunnlag = selvstendig?.beregningsgrunnlag ?: arbeidsgivere.fold(BigDecimal.ZERO) { sum, arbeidsgiver -> sum + arbeidsgiver.fastsattÅrsinntekt }
             return Sykepengegrunnlag(
@@ -656,6 +732,7 @@ internal class Sykepengegrunnlag private constructor(
                 sykepengegrunnlag = minOf(beregningsgrunnlag, seksG),
                 er6GBegrenset = beregningsgrunnlag > seksG,
                 lovreferanser = lovreferanser,
+                fastsattTidspunkt = fastsattTidspunkt,
             )
         }
 

@@ -101,6 +101,7 @@ internal data class Sykepengegrunnlagsfakta(
                 when (this) {
                     Inntektskilde.INNTEKTSMELDING -> "Arbeidsgiver"
                     Inntektskilde.A_ORDNINGEN -> "AOrdningen"
+                    Inntektskilde.INFOTRYGD -> "Infotrygd"
                 }
 
         /** Spleis sender beløpene som `Double`. Begge sider avrundes til øre før de sammenlignes, slik at binærfeil ikke gir forskjeller. */
