@@ -1,14 +1,14 @@
 [versions]
 flyway = "13.13.0"
 ktor = "3.6.1"
-tbd-libs = "20261125.1015"
-sykepengerGradlePlugins = "20261129.0010"
-sykepenger-libs-kafka-test = "20261120.1340"
-sykepenger-libs-ktor-auth = "20261120.1340"
-sykepenger-libs-ktor-openapi = "20261120.1340"
-sykepenger-libs-logging = "20261120.1340"
-sykepenger-libs-postgres = "20261120.1340"
-sykepenger-libs-testing = "20261120.1340"
+tbd-libs = "20261201.1510"
+sykepengerGradlePlugins = "20261201.2040"
+sykepenger-libs-kafka-test = "20261201.1521"
+sykepenger-libs-ktor-auth = "20261201.1521"
+sykepenger-libs-ktor-openapi = "20261201.1521"
+sykepenger-libs-logging = "20261201.1521"
+sykepenger-libs-postgres = "20261201.1521"
+sykepenger-libs-testing = "20261201.1521"
 
 [libraries]
 flyway-database-postgresql = { module = "org.flywaydb:flyway-database-postgresql", version.ref = "flyway" }
