@@ -1,8 +1,8 @@
 [versions]
 flyway = "13.13.0"
 ktor = "3.6.1"
-tbd-libs = "20261201.1510"
-sykepengerGradlePlugins = "20261201.2040"
+tbd-libs = "20261202.0840"
+sykepengerGradlePlugins = "20261202.0800"
 sykepenger-libs-kafka-test = "20261201.1521"
 sykepenger-libs-ktor-auth = "20261201.1521"
 sykepenger-libs-ktor-openapi = "20261201.1521"
