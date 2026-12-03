@@ -1,6 +1,7 @@
 package no.nav.helse.sykepenger.sykepengegrunnlag.application
 
 import no.nav.helse.sykepenger.sykepengegrunnlag.domain.Arbeidsgiverinntekt
+import no.nav.helse.sykepenger.sykepengegrunnlag.domain.Arbeidsgiverårsak
 import no.nav.helse.sykepenger.sykepengegrunnlag.domain.Identitetsnummer
 import no.nav.helse.sykepenger.sykepengegrunnlag.domain.Inntektsmelding
 import no.nav.helse.sykepenger.sykepengegrunnlag.domain.InntektsmeldingId
@@ -111,7 +112,7 @@ internal class SykepengegrunnlagsendringTest {
                 fødselsnummer = FØDSELSNUMMER,
                 skjæringstidspunkt = SKJÆRINGSTIDSPUNKT,
                 rettighetskategoriId = RettighetskategoriId(UUID.randomUUID()),
-                arbeidsgivere = listOf(Arbeidsgiverinntekt.fraInntektsmelding(inntektsmelding)),
+                arbeidsgivere = listOf(Arbeidsgiverinntekt.fraInntektsmelding(inntektsmelding, Arbeidsgiverårsak.SØKNAD)),
                 nå = Instant.now(),
             )
         transaksjoner.transaksjon { it.sykepengegrunnlag.lagre(grunnlag, listOf(inntektsmelding), aOrdningsoppslag = null) }

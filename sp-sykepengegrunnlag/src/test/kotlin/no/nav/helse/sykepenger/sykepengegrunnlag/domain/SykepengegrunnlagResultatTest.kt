@@ -156,7 +156,7 @@ internal class SykepengegrunnlagResultatTest {
                 svar = "{}",
                 hentet = Instant.now(),
             )
-        val resultat = SykepengegrunnlagResultat.fra(lagGrunnlag(Arbeidsgiverinntekt.fraAOrdningen(A1, oppslag)))
+        val resultat = SykepengegrunnlagResultat.fra(lagGrunnlag(Arbeidsgiverinntekt.fraAOrdningen(A1, oppslag, Arbeidsgiverårsak.SØKNAD)))
 
         val arbeidsgiver = resultat.arbeidsgivere.single()
         assertEquals(Resultatkilde.A_ORDNINGEN, arbeidsgiver.inntektskilde)
@@ -237,6 +237,7 @@ internal class SykepengegrunnlagResultatTest {
             mottattDato = Instant.now(),
             hentet = Instant.now(),
         ),
+        Arbeidsgiverårsak.SØKNAD,
     )
 
     private fun lagSøknad(vararg næringsinntekter: Pair<Int, Int>) =

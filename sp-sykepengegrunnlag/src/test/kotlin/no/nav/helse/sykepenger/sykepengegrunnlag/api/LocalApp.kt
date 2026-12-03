@@ -14,6 +14,7 @@ import io.ktor.server.response.respondText
 import io.ktor.server.routing.get
 import io.ktor.server.routing.routing
 import no.nav.helse.sykepenger.sykepengegrunnlag.domain.Arbeidsgiverinntekt
+import no.nav.helse.sykepenger.sykepengegrunnlag.domain.Arbeidsgiverårsak
 import no.nav.helse.sykepenger.sykepengegrunnlag.domain.Inntektsmelding
 import no.nav.helse.sykepenger.sykepengegrunnlag.domain.InntektsmeldingId
 import no.nav.helse.sykepenger.sykepengegrunnlag.domain.InternDokumentId
@@ -70,7 +71,7 @@ internal val eksempelhistorikk =
                 fødselsnummer = fødselsnummer,
                 skjæringstidspunkt = skjæringstidspunkt,
                 rettighetskategoriId = RettighetskategoriId(UUID.randomUUID()),
-                arbeidsgivere = listOf(Arbeidsgiverinntekt.fraInntektsmelding(inntektsmelding)),
+                arbeidsgivere = listOf(Arbeidsgiverinntekt.fraInntektsmelding(inntektsmelding, Arbeidsgiverårsak.SØKNAD)),
                 nå = Instant.now(),
             )
         val skjønnsfastsatt =

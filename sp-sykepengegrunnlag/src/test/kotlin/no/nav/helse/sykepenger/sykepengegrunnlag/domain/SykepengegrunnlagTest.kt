@@ -93,7 +93,7 @@ internal class SykepengegrunnlagTest {
                 skjæringstidspunkt = skjæringstidspunkt,
             )
 
-        val grunnlag = lagGrunnlag(Arbeidsgiverinntekt.fraAOrdningen(A1, oppslag), skjæringstidspunkt = skjæringstidspunkt, nå = NÅ)
+        val grunnlag = lagGrunnlag(Arbeidsgiverinntekt.fraAOrdningen(A1, oppslag, Arbeidsgiverårsak.SØKNAD), skjæringstidspunkt = skjæringstidspunkt, nå = NÅ)
 
         assertBeløp("66430", grunnlag.sykepengegrunnlag)
     }
@@ -413,10 +413,11 @@ internal class SykepengegrunnlagTest {
                 lagBehov(grunnlag, arbeidsgivere = listOf(første.copy(inntektsmeldingInternDokumentId = InternDokumentId(UUID.randomUUID())), andre)),
             ),
         )
+        assertFalse(grunnlag.kanGjenbrukesFor(lagBehov(grunnlag, arbeidsgivere = listOf(første.copy(årsak = Arbeidsgiverårsak.GHOST), andre))))
         assertFalse(grunnlag.kanGjenbrukesFor(lagBehov(grunnlag, arbeidsgivere = listOf(første))))
         assertFalse(
             grunnlag.kanGjenbrukesFor(
-                lagBehov(grunnlag, arbeidsgivere = arbeidsgivere + Sykepengegrunnlagsbehov.Arbeidsgiver(A3, Inntektskilde.A_ORDNINGEN, null)),
+                lagBehov(grunnlag, arbeidsgivere = arbeidsgivere + Sykepengegrunnlagsbehov.Arbeidsgiver(A3, Inntektskilde.A_ORDNINGEN, null, Arbeidsgiverårsak.GHOST)),
             ),
         )
     }
@@ -438,7 +439,7 @@ internal class SykepengegrunnlagTest {
             grunnlag.kanGjenbrukesFor(
                 lagBehov(
                     grunnlag,
-                    arbeidsgivere = listOf(Sykepengegrunnlagsbehov.Arbeidsgiver(A1, Inntektskilde.A_ORDNINGEN, null)),
+                    arbeidsgivere = listOf(Sykepengegrunnlagsbehov.Arbeidsgiver(A1, Inntektskilde.A_ORDNINGEN, null, Arbeidsgiverårsak.SØKNAD)),
                     søknadInternDokumentId = null,
                 ),
             ),
@@ -498,6 +499,26 @@ internal class SykepengegrunnlagTest {
     }
 
     @Test
+    fun `endringer beholder årsaken per arbeidsgiver`() {
+        val forrige =
+            lagGrunnlagMedGammeltGrunnbeløp(
+                lagArbeidsgiverinntekt(A1, månedlig = "40000"),
+                lagArbeidsgiverinntekt(A2, månedlig = "20000", årsak = Arbeidsgiverårsak.GHOST),
+            )
+        val forventet = mapOf(A1 to Arbeidsgiverårsak.SØKNAD, A2 to Arbeidsgiverårsak.GHOST)
+
+        val endringer =
+            listOf(
+                checkNotNull(forrige.overstyrInntekt(OVERSTYRING_ID, listOf(lagInntektsoverstyring(A2, "300000")))),
+                checkNotNull(forrige.overstyrArbeidsforhold(listOf(lagArbeidsforholdoverstyring(A2)))),
+                forrige.skjønnsfastsett(SKJØNNSFASTSETTELSE_ID, listOf(lagSkjønnsfastsettelse(A1, "450000"), lagSkjønnsfastsettelse(A2, "200000"))),
+                checkNotNull(forrige.grunnbeløpsreguler(nå = NÅ)),
+            )
+
+        endringer.forEach { assertEquals(forventet, it.arbeidsgivere.associate { arbeidsgiver -> arbeidsgiver.orgnummer to arbeidsgiver.årsak }) }
+    }
+
+    @Test
     fun `grunnbeløpsregulering er ikke en manuell vurdering`() {
         val forrige = lagGrunnlagMedGammeltGrunnbeløp(lagArbeidsgiverinntekt(A1, månedlig = "50000"))
 
@@ -553,7 +574,7 @@ internal class SykepengegrunnlagTest {
                 ),
             )
 
-        val arbeidsgiver = Arbeidsgiverinntekt.fraAOrdningen(A1, oppslag)
+        val arbeidsgiver = Arbeidsgiverinntekt.fraAOrdningen(A1, oppslag, Arbeidsgiverårsak.SØKNAD)
 
         assertEquals(Inntektskilde.A_ORDNINGEN, arbeidsgiver.inntektskilde)
         assertEquals(oppslag.id, arbeidsgiver.aOrdningsoppslagId)
@@ -573,15 +594,15 @@ internal class SykepengegrunnlagTest {
                 ),
             )
 
-        assertBeløp("120000", Arbeidsgiverinntekt.fraAOrdningen(A1, oppslag).omregnetÅrsinntekt)
-        assertBeløp("80000.04", Arbeidsgiverinntekt.fraAOrdningen(A2, oppslag).omregnetÅrsinntekt)
+        assertBeløp("120000", Arbeidsgiverinntekt.fraAOrdningen(A1, oppslag, Arbeidsgiverårsak.SØKNAD).omregnetÅrsinntekt)
+        assertBeløp("80000.04", Arbeidsgiverinntekt.fraAOrdningen(A2, oppslag, Arbeidsgiverårsak.SØKNAD).omregnetÅrsinntekt)
     }
 
     @Test
     fun `inntekten er 0 når a-ordningen ikke har noen inntekt for arbeidsgiveren`() {
         val oppslag = lagAOrdningsoppslag()
 
-        val arbeidsgiver = Arbeidsgiverinntekt.fraAOrdningen(A2, oppslag)
+        val arbeidsgiver = Arbeidsgiverinntekt.fraAOrdningen(A2, oppslag, Arbeidsgiverårsak.SØKNAD)
 
         assertBeløp("0", arbeidsgiver.omregnetÅrsinntekt)
         assertEquals(emptyList<Skatteopplysning>(), arbeidsgiver.skatteopplysninger)
@@ -598,7 +619,7 @@ internal class SykepengegrunnlagTest {
                 ),
             )
 
-        assertBeløp("0", Arbeidsgiverinntekt.fraAOrdningen(A1, oppslag).omregnetÅrsinntekt)
+        assertBeløp("0", Arbeidsgiverinntekt.fraAOrdningen(A1, oppslag, Arbeidsgiverårsak.SØKNAD).omregnetÅrsinntekt)
     }
 
     @Test
@@ -609,7 +630,7 @@ internal class SykepengegrunnlagTest {
                 skjæringstidspunkt = LocalDate.of(2018, 4, 10),
             )
 
-        assertBeløp("0", Arbeidsgiverinntekt.fraAOrdningen(A1, oppslag).omregnetÅrsinntekt)
+        assertBeløp("0", Arbeidsgiverinntekt.fraAOrdningen(A1, oppslag, Arbeidsgiverårsak.SØKNAD).omregnetÅrsinntekt)
     }
 
     @Test
@@ -752,7 +773,7 @@ internal class SykepengegrunnlagTest {
     fun `grunnlag med inntekt fra a-ordningen har også lovreferansen til § 8-28`() {
         val oppslag = lagAOrdningsoppslag(listOf(lagAOrdningsinntekt(A2)))
 
-        val grunnlag = lagGrunnlag(lagArbeidsgiverinntekt(A1, månedlig = "30000"), Arbeidsgiverinntekt.fraAOrdningen(A2, oppslag))
+        val grunnlag = lagGrunnlag(lagArbeidsgiverinntekt(A1, månedlig = "30000"), Arbeidsgiverinntekt.fraAOrdningen(A2, oppslag, Arbeidsgiverårsak.SØKNAD))
 
         assertEquals(
             listOf(
@@ -790,7 +811,7 @@ internal class SykepengegrunnlagTest {
                 skjæringstidspunkt = LocalDate.of(2018, 4, 10),
             )
 
-        val arbeidsgiver = Arbeidsgiverinntekt.fraAOrdningen(A1, oppslag)
+        val arbeidsgiver = Arbeidsgiverinntekt.fraAOrdningen(A1, oppslag, Arbeidsgiverårsak.SØKNAD)
 
         assertBeløp("24000", arbeidsgiver.omregnetÅrsinntekt)
     }
@@ -827,7 +848,7 @@ internal class SykepengegrunnlagTest {
 
     @Test
     fun `korrigert inntektsmelding med samme beløp som a-ordningen bytter kilde, nullstiller korrigert inntekt og beholder skjønnsfastsettelsen`() {
-        val fraAOrdningen = Arbeidsgiverinntekt.fraAOrdningen(A1, lagAOrdningsoppslag(listOf(lagAOrdningsinntekt(A1, beløp = "90000"))))
+        val fraAOrdningen = Arbeidsgiverinntekt.fraAOrdningen(A1, lagAOrdningsoppslag(listOf(lagAOrdningsinntekt(A1, beløp = "90000"))), Arbeidsgiverårsak.SØKNAD)
         val forrige =
             checkNotNull(
                 lagGrunnlag(fraAOrdningen, lagArbeidsgiverinntekt(A2, månedlig = "20000"))
@@ -858,6 +879,16 @@ internal class SykepengegrunnlagTest {
         assertEquals(listOf(null, null), nytt.arbeidsgivere.map { it.overstyrtInntekt })
         assertEquals(listOf(null, null), nytt.arbeidsgivere.map { it.skjønnsfastsatt })
         assertBeløp("576000", nytt.beregningsgrunnlag)
+    }
+
+    @Test
+    fun `korrigert inntektsmelding for et ghost-arbeidsforhold beholder årsaken GHOST`() {
+        val ghost = Arbeidsgiverinntekt.fraAOrdningen(A2, lagAOrdningsoppslag(listOf(lagAOrdningsinntekt(A2, beløp = "60000"))), Arbeidsgiverårsak.GHOST)
+        val forrige = lagGrunnlag(lagArbeidsgiverinntekt(A1, månedlig = "25000"), ghost)
+
+        val nytt = checkNotNull(forrige.korrigerInntektsmelding(lagInntektsmelding(A2, månedlig = "21000")))
+
+        assertEquals(mapOf(A1 to Arbeidsgiverårsak.SØKNAD, A2 to Arbeidsgiverårsak.GHOST), nytt.arbeidsgivere.associate { it.orgnummer to it.årsak })
     }
 
     @Test
@@ -976,7 +1007,8 @@ internal class SykepengegrunnlagTest {
     private fun lagArbeidsgiverinntekt(
         orgnummer: Organisasjonsnummer,
         månedlig: String,
-    ) = Arbeidsgiverinntekt.fraInntektsmelding(lagInntektsmelding(orgnummer, månedlig))
+        årsak: Arbeidsgiverårsak = Arbeidsgiverårsak.SØKNAD,
+    ) = Arbeidsgiverinntekt.fraInntektsmelding(lagInntektsmelding(orgnummer, månedlig), årsak)
 
     private fun lagInntektsmelding(
         orgnummer: Organisasjonsnummer,

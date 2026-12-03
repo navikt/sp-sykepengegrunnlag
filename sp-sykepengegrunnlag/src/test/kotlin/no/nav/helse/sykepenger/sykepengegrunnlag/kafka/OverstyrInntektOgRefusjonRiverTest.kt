@@ -11,6 +11,7 @@ import no.nav.helse.sykepenger.sykepengegrunnlag.db.PgSykepengegrunnlagRepositor
 import no.nav.helse.sykepenger.sykepengegrunnlag.domain.AOrdningsinntekt
 import no.nav.helse.sykepenger.sykepengegrunnlag.domain.AOrdningsoppslag
 import no.nav.helse.sykepenger.sykepengegrunnlag.domain.Arbeidsgiverinntekt
+import no.nav.helse.sykepenger.sykepengegrunnlag.domain.Arbeidsgiverårsak
 import no.nav.helse.sykepenger.sykepengegrunnlag.domain.Identitetsnummer
 import no.nav.helse.sykepenger.sykepengegrunnlag.domain.Inntektsmelding
 import no.nav.helse.sykepenger.sykepengegrunnlag.domain.InntektsmeldingId
@@ -149,7 +150,7 @@ internal class OverstyrInntektOgRefusjonRiverTest {
                 mottattDato = Instant.now(),
                 hentet = Instant.now(),
             )
-        return lagreGrunnlag(Arbeidsgiverinntekt.fraInntektsmelding(inntektsmelding), listOf(inntektsmelding), aOrdningsoppslag = null)
+        return lagreGrunnlag(Arbeidsgiverinntekt.fraInntektsmelding(inntektsmelding, Arbeidsgiverårsak.SØKNAD), listOf(inntektsmelding), aOrdningsoppslag = null)
     }
 
     private fun lagreGrunnlagFraAOrdningen(vararg månedsbeløp: String): Sykepengegrunnlag {
@@ -176,7 +177,7 @@ internal class OverstyrInntektOgRefusjonRiverTest {
                 svar = "{}",
                 hentet = Instant.now(),
             )
-        return lagreGrunnlag(Arbeidsgiverinntekt.fraAOrdningen(Organisasjonsnummer.fraString(ORGNUMMER), oppslag), emptyList(), oppslag)
+        return lagreGrunnlag(Arbeidsgiverinntekt.fraAOrdningen(Organisasjonsnummer.fraString(ORGNUMMER), oppslag, Arbeidsgiverårsak.SØKNAD), emptyList(), oppslag)
     }
 
     private fun lagreGrunnlag(

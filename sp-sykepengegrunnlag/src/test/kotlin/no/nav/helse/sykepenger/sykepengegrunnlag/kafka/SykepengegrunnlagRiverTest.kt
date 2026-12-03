@@ -71,7 +71,7 @@ internal class SykepengegrunnlagRiverTest {
         val rettighetskategoriId = rettighetskategori.lagRettighetskategori(FØDSELSNUMMER)
         listOf(10, 11, 12).forEach { måned -> inntektskomponenten.leggTilInntekt(FØDSELSNUMMER, A1, YearMonth.of(2025, måned), "30000") }
 
-        rapid.sendTestMessage(lagSykepengegrunnlagBehov(rettighetskategoriId, listOf(lagAOrdningen(A1))), FØDSELSNUMMER)
+        rapid.sendTestMessage(lagSykepengegrunnlagBehov(rettighetskategoriId, listOf(lagAOrdningen(A1, årsak = "GHOST"))), FØDSELSNUMMER)
 
         val grunnlag = TestDatabase.grunnlag().single()
         assertEquals(
@@ -86,6 +86,17 @@ internal class SykepengegrunnlagRiverTest {
         )
         assertBeløp("360000", grunnlag.sykepengegrunnlag)
         assertEquals(listOf(grunnlag.id to A1), TestDatabase.aOrdningsoppslag())
+        assertEquals("GHOST", TestDatabase.arbeidsgivere().single().årsak)
+    }
+
+    @Test
+    fun `svarer ikke når en arbeidsgiver mangler årsak`() {
+        val rettighetskategoriId = rettighetskategori.lagRettighetskategori(FØDSELSNUMMER)
+        val im = spedisjon.lagInntektsmelding(FØDSELSNUMMER, A1)
+
+        rapid.sendTestMessage(lagSykepengegrunnlagBehov(rettighetskategoriId, listOf(lagArbeidsgiver(A1, im, årsak = null))), FØDSELSNUMMER)
+
+        assertSvarteIkke()
     }
 
     @Test
@@ -206,9 +217,13 @@ internal class SykepengegrunnlagRiverTest {
         orgnummer: String,
         inntektsmeldingMeldingsreferanseId: UUID?,
         inntektskilde: String = "INNTEKTSMELDING",
-    ) = """{"orgnummer": "$orgnummer", "inntektskilde": "$inntektskilde"${inntektsmeldingMeldingsreferanseId?.let { ", \"inntektsmeldingMeldingsreferanseId\": \"$it\"" } ?: ""}}"""
+        årsak: String? = "SØKNAD",
+    ) = """{"orgnummer": "$orgnummer", "inntektskilde": "$inntektskilde"${inntektsmeldingMeldingsreferanseId?.let { ", \"inntektsmeldingMeldingsreferanseId\": \"$it\"" } ?: ""}${årsak?.let { ", \"årsak\": \"$it\"" } ?: ""}}"""
 
-    private fun lagAOrdningen(orgnummer: String) = lagArbeidsgiver(orgnummer, inntektsmeldingMeldingsreferanseId = null, inntektskilde = "A_ORDNINGEN")
+    private fun lagAOrdningen(
+        orgnummer: String,
+        årsak: String = "SØKNAD",
+    ) = lagArbeidsgiver(orgnummer, inntektsmeldingMeldingsreferanseId = null, inntektskilde = "A_ORDNINGEN", årsak = årsak)
 
     private companion object {
         val A1 = lagOrganisasjonsnummer()

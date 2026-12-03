@@ -261,10 +261,10 @@ internal class SykepengegrunnlagResultatRiverTest {
     private fun lagArbeidsgiver(
         orgnummer: String,
         inntektsmeldingMeldingsreferanseId: UUID,
-    ) = """{"orgnummer": "$orgnummer", "inntektskilde": "INNTEKTSMELDING", "inntektsmeldingMeldingsreferanseId": "$inntektsmeldingMeldingsreferanseId"}"""
+    ) = """{"orgnummer": "$orgnummer", "inntektskilde": "INNTEKTSMELDING", "inntektsmeldingMeldingsreferanseId": "$inntektsmeldingMeldingsreferanseId", "årsak": "SØKNAD"}"""
 
     @Language("JSON")
-    private fun lagAOrdningen(orgnummer: String) = """{"orgnummer": "$orgnummer", "inntektskilde": "A_ORDNINGEN"}"""
+    private fun lagAOrdningen(orgnummer: String) = """{"orgnummer": "$orgnummer", "inntektskilde": "A_ORDNINGEN", "årsak": "SØKNAD"}"""
 
     @Language("JSON")
     private fun lagSkjønnsmessigFastsettelse(

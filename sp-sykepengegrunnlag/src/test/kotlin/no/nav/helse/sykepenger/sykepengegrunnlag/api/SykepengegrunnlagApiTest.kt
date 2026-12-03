@@ -15,6 +15,7 @@ import no.nav.helse.sykepenger.sykepengegrunnlag.TestDatabase
 import no.nav.helse.sykepenger.sykepengegrunnlag.db.PgSykepengegrunnlagRepository
 import no.nav.helse.sykepenger.sykepengegrunnlag.db.PgSykepengegrunnlagshistorikk
 import no.nav.helse.sykepenger.sykepengegrunnlag.domain.Arbeidsgiverinntekt
+import no.nav.helse.sykepenger.sykepengegrunnlag.domain.Arbeidsgiverårsak
 import no.nav.helse.sykepenger.sykepengegrunnlag.domain.Identitetsnummer
 import no.nav.helse.sykepenger.sykepengegrunnlag.domain.Inntektsmelding
 import no.nav.helse.sykepenger.sykepengegrunnlag.domain.InntektsmeldingId
@@ -216,7 +217,7 @@ internal class SykepengegrunnlagApiTest {
                 fødselsnummer = Identitetsnummer.fraString(fødselsnummer),
                 skjæringstidspunkt = skjæringstidspunkt,
                 rettighetskategoriId = RettighetskategoriId(UUID.randomUUID()),
-                arbeidsgivere = listOf(Arbeidsgiverinntekt.fraInntektsmelding(inntektsmelding)),
+                arbeidsgivere = listOf(Arbeidsgiverinntekt.fraInntektsmelding(inntektsmelding, Arbeidsgiverårsak.SØKNAD)),
                 nå = Instant.now(),
             )
         lagre(grunnlag, listOf(inntektsmelding))

@@ -77,7 +77,7 @@ internal class PgSykepengegrunnlagRepositoryTest {
                 fødselsnummer = Identitetsnummer.fraString(FØDSELSNUMMER),
                 skjæringstidspunkt = LocalDate.of(2020, 5, 1),
                 rettighetskategoriId = RETTIGHETSKATEGORI_ID,
-                arbeidsgivere = listOf(Arbeidsgiverinntekt.fraInntektsmelding(inntektsmelding)),
+                arbeidsgivere = listOf(Arbeidsgiverinntekt.fraInntektsmelding(inntektsmelding, Arbeidsgiverårsak.SØKNAD)),
                 nå = fastsatt,
             )
         val endretGrunnlag = checkNotNull(grunnlag.grunnbeløpsreguler(nå = regulert))
@@ -102,7 +102,7 @@ internal class PgSykepengegrunnlagRepositoryTest {
             )
         val arbeidsgiver =
             Arbeidsgiverinntekt
-                .fraInntektsmelding(inntektsmelding)
+                .fraInntektsmelding(inntektsmelding, Arbeidsgiverårsak.SØKNAD)
                 .copy(
                     faktaavklartInntekt = faktaavklartInntekt,
                     årsak = Arbeidsgiverårsak.SØKNAD,
@@ -389,8 +389,8 @@ internal class PgSykepengegrunnlagRepositoryTest {
     fun `lagrer inntektsmeldingen én gang, og ett oppslag per grunnlag som bruker den`() {
         val mottatt = Instant.parse("2026-01-15T08:30:00Z")
         val inntektsmelding = lagInntektsmelding(mottattDato = mottatt)
-        val første = Sykepengegrunnlag.fastsett(Identitetsnummer.fraString(FØDSELSNUMMER), SKJÆRINGSTIDSPUNKT, RETTIGHETSKATEGORI_ID, listOf(Arbeidsgiverinntekt.fraInntektsmelding(inntektsmelding)), Instant.now())
-        val andre = Sykepengegrunnlag.fastsett(Identitetsnummer.fraString(FØDSELSNUMMER), SKJÆRINGSTIDSPUNKT.plusMonths(2), RETTIGHETSKATEGORI_ID, listOf(Arbeidsgiverinntekt.fraInntektsmelding(inntektsmelding.copy(hentet = Instant.now().plusSeconds(60)))), Instant.now())
+        val første = Sykepengegrunnlag.fastsett(Identitetsnummer.fraString(FØDSELSNUMMER), SKJÆRINGSTIDSPUNKT, RETTIGHETSKATEGORI_ID, listOf(Arbeidsgiverinntekt.fraInntektsmelding(inntektsmelding, Arbeidsgiverårsak.SØKNAD)), Instant.now())
+        val andre = Sykepengegrunnlag.fastsett(Identitetsnummer.fraString(FØDSELSNUMMER), SKJÆRINGSTIDSPUNKT.plusMonths(2), RETTIGHETSKATEGORI_ID, listOf(Arbeidsgiverinntekt.fraInntektsmelding(inntektsmelding.copy(hentet = Instant.now().plusSeconds(60)), Arbeidsgiverårsak.SØKNAD)), Instant.now())
 
         lagre(første, inntektsmeldinger = listOf(inntektsmelding))
         lagre(andre, inntektsmeldinger = listOf(inntektsmelding))
@@ -436,7 +436,7 @@ internal class PgSykepengegrunnlagRepositoryTest {
                 Identitetsnummer.fraString(FØDSELSNUMMER),
                 SKJÆRINGSTIDSPUNKT,
                 RETTIGHETSKATEGORI_ID,
-                listOf(Arbeidsgiverinntekt.fraAOrdningen(Organisasjonsnummer.fraString(a1), oppslag)),
+                listOf(Arbeidsgiverinntekt.fraAOrdningen(Organisasjonsnummer.fraString(a1), oppslag, Arbeidsgiverårsak.SØKNAD)),
                 Instant.now(),
             )
 
@@ -608,7 +608,7 @@ internal class PgSykepengegrunnlagRepositoryTest {
                 fødselsnummer = Identitetsnummer.fraString(fødselsnummer),
                 skjæringstidspunkt = skjæringstidspunkt,
                 rettighetskategoriId = RettighetskategoriId(UUID.randomUUID()),
-                arbeidsgivere = listOf(Arbeidsgiverinntekt.fraInntektsmelding(inntektsmelding)),
+                arbeidsgivere = listOf(Arbeidsgiverinntekt.fraInntektsmelding(inntektsmelding, Arbeidsgiverårsak.SØKNAD)),
                 nå = Instant.now(),
             )
         lagre(grunnlag, listOf(inntektsmelding))

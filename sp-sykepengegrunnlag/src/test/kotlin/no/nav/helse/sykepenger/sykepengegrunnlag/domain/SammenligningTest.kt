@@ -235,6 +235,7 @@ internal class SammenligningTest {
         overstyrtInntekt = null,
         skjønnsfastsatt = null,
         deaktivert = false,
+        årsak = Arbeidsgiverårsak.SØKNAD,
     )
 
     private fun lagArbeidsforholdoverstyring(

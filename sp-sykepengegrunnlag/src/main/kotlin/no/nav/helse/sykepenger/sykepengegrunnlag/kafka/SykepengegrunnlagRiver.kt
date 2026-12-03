@@ -8,6 +8,7 @@ import com.github.navikt.tbd_libs.rapids_and_rivers_api.MessageMetadata
 import com.github.navikt.tbd_libs.rapids_and_rivers_api.RapidsConnection
 import io.micrometer.core.instrument.MeterRegistry
 import no.nav.helse.sykepenger.sykepengegrunnlag.application.Sykepengegrunnlagsfastsettelse
+import no.nav.helse.sykepenger.sykepengegrunnlag.domain.Arbeidsgiverårsak
 import no.nav.helse.sykepenger.sykepengegrunnlag.domain.Identitetsnummer
 import no.nav.helse.sykepenger.sykepengegrunnlag.domain.Inntektskilde
 import no.nav.helse.sykepenger.sykepengegrunnlag.domain.InternDokumentId
@@ -39,7 +40,7 @@ internal class SykepengegrunnlagRiver(
                     it.require("$BEHOV.skjæringstidspunkt", JsonNode::asLocalDate)
                     it.require("$BEHOV.rettighetskategoriId") { node -> UUID.fromString(node.asString()) }
                     it.requireArray("$BEHOV.arbeidsgivere") {
-                        requireKey("orgnummer", "inntektskilde")
+                        requireKey("orgnummer", "inntektskilde", "årsak")
                         interestedIn("inntektsmeldingMeldingsreferanseId")
                     }
                     it.interestedIn("$BEHOV.selvstendig.søknadMeldingsreferanseId") { node -> UUID.fromString(node.asString()) }
@@ -94,14 +95,16 @@ internal class SykepengegrunnlagRiver(
 
     private fun JsonNode.tilArbeidsgiver(): Sykepengegrunnlagsbehov.Arbeidsgiver {
         val orgnummer = Organisasjonsnummer.fraString(path("orgnummer").asString())
+        val årsak = Arbeidsgiverårsak.valueOf(path("årsak").asString())
         return when (val inntektskilde = Inntektskilde.valueOf(path("inntektskilde").asString())) {
             Inntektskilde.INNTEKTSMELDING ->
                 Sykepengegrunnlagsbehov.Arbeidsgiver(
                     orgnummer,
                     inntektskilde,
                     InternDokumentId(UUID.fromString(path("inntektsmeldingMeldingsreferanseId").asString())),
+                    årsak,
                 )
-            Inntektskilde.A_ORDNINGEN -> Sykepengegrunnlagsbehov.Arbeidsgiver(orgnummer, inntektskilde, null)
+            Inntektskilde.A_ORDNINGEN -> Sykepengegrunnlagsbehov.Arbeidsgiver(orgnummer, inntektskilde, null, årsak)
             Inntektskilde.INFOTRYGD -> error("Infotrygd er ikke en inntektskilde ved fastsettelse")
         }
     }

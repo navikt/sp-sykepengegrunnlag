@@ -229,35 +229,46 @@ internal data class Arbeidsgiverinntekt(
     /** Saksbehandler har deaktivert arbeidsforholdet. Det er med i grunnlaget, men inntekten teller ikke med, som `deaktiverteArbeidsforhold` i Spleis. */
     val deaktivert: Boolean,
     val faktaavklartInntekt: InntektsdataFraSpleis? = null,
-    val årsak: Arbeidsgiverårsak? = null,
+    /** `null` bare for grunnlag fra Infotrygd. Der vet vi ikke hvorfor arbeidsgiveren er med. */
+    val årsak: Arbeidsgiverårsak?,
     val omregnetÅrsinntektFraSpleis: BigDecimal? = null,
 ) {
     /** Det Spleis kaller `omregnetÅrsinntekt` i `ArbeidsgiverInntektsopplysning`: overstyrt inntekt, ellers omregnet årsinntekt. */
     val overstyrtEllerOmregnetÅrsinntekt = overstyrtInntekt?.årsinntekt ?: omregnetÅrsinntekt
     val fastsattÅrsinntekt = if (deaktivert) BigDecimal.ZERO else skjønnsfastsatt?.årsinntekt ?: overstyrtEllerOmregnetÅrsinntekt
 
-    fun tilBehovsarbeidsgiver() = Sykepengegrunnlagsbehov.Arbeidsgiver(orgnummer, inntektskilde, inntektsmeldingInternDokumentId)
+    fun tilBehovsarbeidsgiver() =
+        Sykepengegrunnlagsbehov.Arbeidsgiver(
+            orgnummer = orgnummer,
+            inntektskilde = inntektskilde,
+            inntektsmeldingInternDokumentId = inntektsmeldingInternDokumentId,
+            årsak = checkNotNull(årsak) { "Bare grunnlag fra Infotrygd mangler årsak, og de gjenbrukes aldri" },
+        )
 
     companion object {
-        fun fraInntektsmelding(inntektsmelding: Inntektsmelding) =
-            Arbeidsgiverinntekt(
-                orgnummer = inntektsmelding.orgnummer,
-                inntektskilde = Inntektskilde.INNTEKTSMELDING,
-                inntektsmeldingInternDokumentId = inntektsmelding.internDokumentId,
-                inntektsmeldingHentet = inntektsmelding.hentet,
-                skatteopplysninger = emptyList(),
-                aOrdningsoppslagId = null,
-                aOrdningenHentet = null,
-                omregnetÅrsinntekt = inntektsmelding.beregnetInntektMånedlig * MÅNEDER_I_ÅRET,
-                overstyrtInntekt = null,
-                skjønnsfastsatt = null,
-                deaktivert = false,
-            )
+        fun fraInntektsmelding(
+            inntektsmelding: Inntektsmelding,
+            årsak: Arbeidsgiverårsak,
+        ) = Arbeidsgiverinntekt(
+            orgnummer = inntektsmelding.orgnummer,
+            inntektskilde = Inntektskilde.INNTEKTSMELDING,
+            inntektsmeldingInternDokumentId = inntektsmelding.internDokumentId,
+            inntektsmeldingHentet = inntektsmelding.hentet,
+            skatteopplysninger = emptyList(),
+            aOrdningsoppslagId = null,
+            aOrdningenHentet = null,
+            omregnetÅrsinntekt = inntektsmelding.beregnetInntektMånedlig * MÅNEDER_I_ÅRET,
+            overstyrtInntekt = null,
+            skjønnsfastsatt = null,
+            deaktivert = false,
+            årsak = årsak,
+        )
 
         /** § 8-28 tredje ledd bokstav a: gjennomsnittet av de tre månedene før skjæringstidspunktet, regnet om til årsinntekt. */
         fun fraAOrdningen(
             orgnummer: Organisasjonsnummer,
             oppslag: AOrdningsoppslag,
+            årsak: Arbeidsgiverårsak,
         ): Arbeidsgiverinntekt {
             val skatteopplysninger =
                 oppslag.inntekter
@@ -284,6 +295,7 @@ internal data class Arbeidsgiverinntekt(
                 overstyrtInntekt = null,
                 skjønnsfastsatt = null,
                 deaktivert = false,
+                årsak = årsak,
             )
         }
 
@@ -305,6 +317,12 @@ internal enum class Inntektskilde {
     INFOTRYGD,
 }
 
+/** Hvorfor arbeidsgiveren er med i grunnlaget: Spleis har søknad fra arbeidsgiveren på skjæringstidspunktet, eller det er et ghost-arbeidsforhold. */
+internal enum class Arbeidsgiverårsak {
+    SØKNAD,
+    GHOST,
+}
+
 /** Det Spleis ber om i behovet `Sykepengegrunnlag`. */
 internal class Sykepengegrunnlagsbehov(
     val fødselsnummer: Identitetsnummer,
@@ -323,6 +341,7 @@ internal class Sykepengegrunnlagsbehov(
         val orgnummer: Organisasjonsnummer,
         val inntektskilde: Inntektskilde,
         val inntektsmeldingInternDokumentId: InternDokumentId?,
+        val årsak: Arbeidsgiverårsak,
     ) {
         init {
             require((inntektskilde == Inntektskilde.INNTEKTSMELDING) == (inntektsmeldingInternDokumentId != null)) {
@@ -498,8 +517,9 @@ internal class Sykepengegrunnlag private constructor(
      * Lovreferansene beholdes fra forrige grunnlag, som ved de andre endringene (navikt/sas-issues#500).
      */
     fun korrigerInntektsmelding(inntektsmelding: Inntektsmelding): Sykepengegrunnlag? {
-        val fraInntektsmelding = Arbeidsgiverinntekt.fraInntektsmelding(inntektsmelding)
         val gjeldende = aktiveArbeidsgivere.singleOrNull { it.orgnummer == inntektsmelding.orgnummer } ?: return null
+        val årsak = checkNotNull(gjeldende.årsak) { "Spleis sender ikke korrigert inntektsmelding for grunnlag fra Infotrygd" }
+        val fraInntektsmelding = Arbeidsgiverinntekt.fraInntektsmelding(inntektsmelding, årsak)
         val nyttBeløp = fraInntektsmelding.omregnetÅrsinntekt.compareTo(gjeldende.overstyrtEllerOmregnetÅrsinntekt) != 0
         if (!nyttBeløp && gjeldende.inntektskilde == Inntektskilde.INNTEKTSMELDING) return null
         return endre(

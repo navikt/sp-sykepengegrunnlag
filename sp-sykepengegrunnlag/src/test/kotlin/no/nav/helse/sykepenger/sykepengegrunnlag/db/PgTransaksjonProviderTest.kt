@@ -3,6 +3,7 @@ package no.nav.helse.sykepenger.sykepengegrunnlag.db
 import no.nav.helse.sykepenger.sykepengegrunnlag.TestDatabase
 import no.nav.helse.sykepenger.sykepengegrunnlag.application.Transaksjonskontekst
 import no.nav.helse.sykepenger.sykepengegrunnlag.domain.Arbeidsgiverinntekt
+import no.nav.helse.sykepenger.sykepengegrunnlag.domain.Arbeidsgiverårsak
 import no.nav.helse.sykepenger.sykepengegrunnlag.domain.Identitetsnummer
 import no.nav.helse.sykepenger.sykepengegrunnlag.domain.Inntektsmelding
 import no.nav.helse.sykepenger.sykepengegrunnlag.domain.InntektsmeldingId
@@ -83,7 +84,7 @@ internal class PgTransaksjonProviderTest {
             fødselsnummer = Identitetsnummer.fraString(FØDSELSNUMMER),
             skjæringstidspunkt = SKJÆRINGSTIDSPUNKT,
             rettighetskategoriId = RettighetskategoriId(UUID.randomUUID()),
-            arbeidsgivere = listOf(Arbeidsgiverinntekt.fraInntektsmelding(INNTEKTSMELDING)),
+            arbeidsgivere = listOf(Arbeidsgiverinntekt.fraInntektsmelding(INNTEKTSMELDING, Arbeidsgiverårsak.SØKNAD)),
             nå = Instant.now(),
         )
 

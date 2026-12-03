@@ -1,6 +1,7 @@
 package no.nav.helse.sykepenger.sykepengegrunnlag.application
 
 import no.nav.helse.sykepenger.sykepengegrunnlag.domain.AOrdningsinntekt
+import no.nav.helse.sykepenger.sykepengegrunnlag.domain.Arbeidsgiverårsak
 import no.nav.helse.sykepenger.sykepengegrunnlag.domain.Hovedkategori
 import no.nav.helse.sykepenger.sykepengegrunnlag.domain.Identitetsnummer
 import no.nav.helse.sykepenger.sykepengegrunnlag.domain.Inntektskilde
@@ -73,11 +74,12 @@ internal class SykepengegrunnlagsfastsettelseTest {
     fun `fastsetter grunnlaget med inntektsmelding og ghost-arbeidsforhold fra a-ordningen`() {
         val inntektsmelding = lagInntektsmelding(A1, månedlig = "30000")
         lagAOrdningsinntekt(A2, beløp = "15000")
-        val behov = lagBehov(arbeidsgivere = listOf(fraAOrdningen(A2), fraInntektsmelding(inntektsmelding)))
+        val behov = lagBehov(arbeidsgivere = listOf(fraAOrdningen(A2, Arbeidsgiverårsak.GHOST), fraInntektsmelding(inntektsmelding)))
 
         val grunnlag = fastsettelse.fastsett(behov)
 
         assertEquals(listOf(Inntektskilde.A_ORDNINGEN, Inntektskilde.INNTEKTSMELDING), grunnlag.arbeidsgivere.map { it.inntektskilde })
+        assertEquals(listOf(Arbeidsgiverårsak.GHOST, Arbeidsgiverårsak.SØKNAD), grunnlag.arbeidsgivere.map { it.årsak })
         assertEquals(listOf(A2, A1), grunnlag.arbeidsgivere.map { it.orgnummer })
         assertBeløp("420000", grunnlag.sykepengegrunnlag)
         assertEquals(1, repository.aOrdningsoppslag.size)
@@ -172,6 +174,18 @@ internal class SykepengegrunnlagsfastsettelseTest {
     }
 
     @Test
+    fun `fastsetter et nytt grunnlag når årsaken er ulik den i det forrige`() {
+        lagAOrdningsinntekt(A2, beløp = "15000")
+        val rettighetskategoriId = rettighetskategorier.lagRettighetskategori()
+        val første = fastsettelse.fastsett(lagBehov(arbeidsgivere = listOf(fraAOrdningen(A2, Arbeidsgiverårsak.GHOST)), rettighetskategoriId = rettighetskategoriId))
+
+        val andre = fastsettelse.fastsett(lagBehov(arbeidsgivere = listOf(fraAOrdningen(A2, Arbeidsgiverårsak.SØKNAD)), rettighetskategoriId = rettighetskategoriId))
+
+        assertNotEquals(første.id, andre.id)
+        assertEquals(Arbeidsgiverårsak.SØKNAD, andre.arbeidsgivere.single().årsak)
+    }
+
+    @Test
     fun `gjenbruker bare det nyeste grunnlaget`() {
         val inntektsmelding = lagInntektsmelding(A1, månedlig = "30000")
         val behov = lagBehov(arbeidsgivere = listOf(fraInntektsmelding(inntektsmelding)))
@@ -255,7 +269,10 @@ internal class SykepengegrunnlagsfastsettelseTest {
         )
     }
 
-    private fun fraAOrdningen(orgnummer: Organisasjonsnummer) = Sykepengegrunnlagsbehov.Arbeidsgiver(orgnummer, Inntektskilde.A_ORDNINGEN, null)
+    private fun fraAOrdningen(
+        orgnummer: Organisasjonsnummer,
+        årsak: Arbeidsgiverårsak = Arbeidsgiverårsak.SØKNAD,
+    ) = Sykepengegrunnlagsbehov.Arbeidsgiver(orgnummer, Inntektskilde.A_ORDNINGEN, null, årsak)
 
     private fun lagInntektsmelding(
         orgnummer: Organisasjonsnummer,
@@ -269,7 +286,10 @@ internal class SykepengegrunnlagsfastsettelseTest {
         hentet = Instant.now(),
     ).also(inntektsmeldinger::leggTil)
 
-    private fun fraInntektsmelding(inntektsmelding: Inntektsmelding) = Sykepengegrunnlagsbehov.Arbeidsgiver(inntektsmelding.orgnummer, Inntektskilde.INNTEKTSMELDING, inntektsmelding.internDokumentId)
+    private fun fraInntektsmelding(
+        inntektsmelding: Inntektsmelding,
+        årsak: Arbeidsgiverårsak = Arbeidsgiverårsak.SØKNAD,
+    ) = Sykepengegrunnlagsbehov.Arbeidsgiver(inntektsmelding.orgnummer, Inntektskilde.INNTEKTSMELDING, inntektsmelding.internDokumentId, årsak)
 
     private fun lagBehov(
         arbeidsgivere: List<Sykepengegrunnlagsbehov.Arbeidsgiver> = emptyList(),

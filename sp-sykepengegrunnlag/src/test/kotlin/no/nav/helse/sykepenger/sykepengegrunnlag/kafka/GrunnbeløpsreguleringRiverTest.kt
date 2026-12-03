@@ -9,6 +9,7 @@ import no.nav.helse.sykepenger.sykepengegrunnlag.client.rettighetskategori.FakeR
 import no.nav.helse.sykepenger.sykepengegrunnlag.client.spedisjon.FakeSpedisjon
 import no.nav.helse.sykepenger.sykepengegrunnlag.db.PgSykepengegrunnlagRepository
 import no.nav.helse.sykepenger.sykepengegrunnlag.domain.Arbeidsgiverinntekt
+import no.nav.helse.sykepenger.sykepengegrunnlag.domain.Arbeidsgiverårsak
 import no.nav.helse.sykepenger.sykepengegrunnlag.domain.Identitetsnummer
 import no.nav.helse.sykepenger.sykepengegrunnlag.domain.Inntektsmelding
 import no.nav.helse.sykepenger.sykepengegrunnlag.domain.InntektsmeldingId
@@ -112,7 +113,7 @@ internal class GrunnbeløpsreguleringRiverTest {
                 fødselsnummer = Identitetsnummer.fraString(FØDSELSNUMMER),
                 skjæringstidspunkt = SKJÆRINGSTIDSPUNKT,
                 rettighetskategoriId = RettighetskategoriId(UUID.randomUUID()),
-                arbeidsgivere = listOf(Arbeidsgiverinntekt.fraInntektsmelding(inntektsmelding)),
+                arbeidsgivere = listOf(Arbeidsgiverinntekt.fraInntektsmelding(inntektsmelding, Arbeidsgiverårsak.SØKNAD)),
                 nå = FØR_GRUNNBELØPET_2020_FIKK_VIRKNING,
             )
         sessionOf(TestDatabase.dataSource).use { session ->

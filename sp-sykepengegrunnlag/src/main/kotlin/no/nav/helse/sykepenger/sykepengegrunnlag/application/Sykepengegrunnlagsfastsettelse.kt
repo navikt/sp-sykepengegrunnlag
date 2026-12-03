@@ -72,8 +72,8 @@ internal class Sykepengegrunnlagsfastsettelse(
         val arbeidsgivere =
             behov.arbeidsgivere.map { arbeidsgiver ->
                 arbeidsgiver.inntektsmeldingInternDokumentId
-                    ?.let { Arbeidsgiverinntekt.fraInntektsmelding(inntektsmeldingPerId.getValue(it)) }
-                    ?: Arbeidsgiverinntekt.fraAOrdningen(arbeidsgiver.orgnummer, checkNotNull(aOrdningsoppslag))
+                    ?.let { Arbeidsgiverinntekt.fraInntektsmelding(inntektsmeldingPerId.getValue(it), arbeidsgiver.årsak) }
+                    ?: Arbeidsgiverinntekt.fraAOrdningen(arbeidsgiver.orgnummer, checkNotNull(aOrdningsoppslag), arbeidsgiver.årsak)
             }
         val grunnlag =
             Sykepengegrunnlag.fastsett(behov.fødselsnummer, behov.skjæringstidspunkt, behov.rettighetskategoriId, arbeidsgivere, nå = Instant.now())

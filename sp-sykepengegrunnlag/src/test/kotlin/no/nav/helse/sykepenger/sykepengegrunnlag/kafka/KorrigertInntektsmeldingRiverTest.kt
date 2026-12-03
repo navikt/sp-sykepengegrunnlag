@@ -9,6 +9,7 @@ import no.nav.helse.sykepenger.sykepengegrunnlag.client.rettighetskategori.FakeR
 import no.nav.helse.sykepenger.sykepengegrunnlag.client.spedisjon.FakeSpedisjon
 import no.nav.helse.sykepenger.sykepengegrunnlag.db.PgSykepengegrunnlagRepository
 import no.nav.helse.sykepenger.sykepengegrunnlag.domain.Arbeidsgiverinntekt
+import no.nav.helse.sykepenger.sykepengegrunnlag.domain.Arbeidsgiverårsak
 import no.nav.helse.sykepenger.sykepengegrunnlag.domain.Identitetsnummer
 import no.nav.helse.sykepenger.sykepengegrunnlag.domain.Inntektskilde
 import no.nav.helse.sykepenger.sykepengegrunnlag.domain.Inntektsmelding
@@ -134,7 +135,7 @@ internal class KorrigertInntektsmeldingRiverTest {
                 fødselsnummer = Identitetsnummer.fraString(FØDSELSNUMMER),
                 skjæringstidspunkt = SKJÆRINGSTIDSPUNKT,
                 rettighetskategoriId = RettighetskategoriId(UUID.randomUUID()),
-                arbeidsgivere = listOf(Arbeidsgiverinntekt.fraInntektsmelding(inntektsmelding)),
+                arbeidsgivere = listOf(Arbeidsgiverinntekt.fraInntektsmelding(inntektsmelding, Arbeidsgiverårsak.SØKNAD)),
                 nå = Instant.now(),
             )
         sessionOf(TestDatabase.dataSource).use { session ->

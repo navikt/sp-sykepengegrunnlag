@@ -48,6 +48,7 @@ internal class SykepengegrunnlagsbehovTest {
         Organisasjonsnummer.fraString(lagOrganisasjonsnummer()),
         inntektskilde,
         inntektsmeldingInternDokumentId,
+        Arbeidsgiverårsak.SØKNAD,
     )
 
     private fun lagBehov(

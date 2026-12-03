@@ -49,6 +49,7 @@ internal object TestDatabase {
         val inntektsmeldingInternDokumentId: UUID?,
         val omregnetÅrsinntekt: BigDecimal,
         val aOrdningsoppslagId: UUID? = null,
+        val årsak: String? = null,
     )
 
     data class AOrdningsoppslagrad(
@@ -167,6 +168,7 @@ internal object TestDatabase {
                 inntektsmeldingInternDokumentId = row.uuidOrNull("inntektsmelding_intern_dokument_id"),
                 omregnetÅrsinntekt = row.bigDecimal("omregnet_årsinntekt"),
                 aOrdningsoppslagId = row.uuidOrNull("a_ordningsoppslag_id"),
+                årsak = row.stringOrNull("arsak"),
             )
         }
 
@@ -300,12 +302,12 @@ internal object TestDatabase {
                 a."inntektsmeldingInternDokumentId" AS inntektsmelding_intern_dokument_id,
                 a."inntektsmeldingHentet" AS inntektsmelding_hentet, a."aOrdningenHentet" AS a_ordningen_hentet,
                 a."aOrdningsoppslagId" AS a_ordningsoppslag_id,
-                a."omregnetÅrsinntekt" AS omregnet_årsinntekt, a.skatteopplysninger
+                a."omregnetÅrsinntekt" AS omregnet_årsinntekt, a.skatteopplysninger, a."arbeidsgiverårsak" AS arsak
          FROM sykepengegrunnlag g,
               jsonb_array_elements(g.data -> 'arbeidsgivere') WITH ORDINALITY AS e(arbeidsgiver, rekkefølge),
               jsonb_to_record(e.arbeidsgiver) AS a(orgnummer TEXT, inntektskilde TEXT, "inntektsmeldingInternDokumentId" UUID,
                                                    "inntektsmeldingHentet" TEXT, "aOrdningenHentet" TEXT, "aOrdningsoppslagId" UUID, "omregnetÅrsinntekt" NUMERIC,
-                                                   skatteopplysninger JSONB))
+                                                   skatteopplysninger JSONB, "arbeidsgiverårsak" TEXT))
     """
 
     fun lagreGrunnlagFraBackfill(

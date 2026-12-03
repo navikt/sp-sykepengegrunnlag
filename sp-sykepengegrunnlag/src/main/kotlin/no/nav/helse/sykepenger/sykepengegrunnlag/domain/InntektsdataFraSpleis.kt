@@ -17,8 +17,6 @@ internal data class InntektsdataFraSpleis(
     val tidsstempel: Instant,
 )
 
-internal enum class Arbeidsgiverårsak { SØKNAD, GHOST }
-
 internal data class PensjonsgivendeInntektFraSpleis(
     val år: Int,
     val beløp: BigDecimal,
