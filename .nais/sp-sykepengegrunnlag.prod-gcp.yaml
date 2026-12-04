@@ -1,4 +1,7 @@
 spec:
+  replicas:
+    min: 3
+    max: 3
   gcp:
     sqlInstances:
       - type: POSTGRES_18
