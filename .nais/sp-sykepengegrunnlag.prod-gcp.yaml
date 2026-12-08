@@ -5,6 +5,9 @@ spec:
   gcp:
     sqlInstances:
       - type: POSTGRES_18
+        maintenance:
+          day: 1
+          hour: 3 # UTC: kl. 04 norsk vintertid, kl. 05 sommertid
         diskAutoresize: true
         tier: db-custom-1-3840
         name: sp-sykepengegrunnlag
