@@ -6,6 +6,7 @@ import no.nav.helse.sykepenger.sykepengegrunnlag.api.FakeTilgangskontroll
 import no.nav.helse.sykepenger.sykepengegrunnlag.client.inntektskomponenten.FakeInntektskomponenten
 import no.nav.helse.sykepenger.sykepengegrunnlag.client.rettighetskategori.FakeRettighetskategori
 import no.nav.helse.sykepenger.sykepengegrunnlag.client.spedisjon.FakeSpedisjon
+import no.nav.helse.sykepenger.sykepengegrunnlag.client.spleis.FakeSpleis
 import no.nav.sykepenger.libs.kafka.test.TestKafka
 import org.apache.kafka.clients.CommonClientConfigs.BOOTSTRAP_SERVERS_CONFIG
 import org.apache.kafka.clients.CommonClientConfigs.SECURITY_PROTOCOL_CONFIG
@@ -73,6 +74,7 @@ internal class AppTest {
                 inntektskomponentenClient = FakeInntektskomponenten().client,
                 personProvider = FakePersonProvider(),
                 tilgangskontroll = FakeTilgangskontroll(),
+                spleis = FakeSpleis().client,
             )
         }
         ventTil("applikasjonen er klar") { statuskode("/isready") == 200 }

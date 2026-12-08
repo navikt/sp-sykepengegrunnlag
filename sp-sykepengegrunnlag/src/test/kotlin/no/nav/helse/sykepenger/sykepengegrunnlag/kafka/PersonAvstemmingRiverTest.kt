@@ -2,7 +2,6 @@ package no.nav.helse.sykepenger.sykepengegrunnlag.kafka
 
 import com.github.navikt.tbd_libs.rapids_and_rivers.test_support.TestRapid
 import no.nav.helse.sykepenger.sykepengegrunnlag.TestDatabase
-import no.nav.helse.sykepenger.sykepengegrunnlag.application.Spleis
 import no.nav.helse.sykepenger.sykepengegrunnlag.client.inntektskomponenten.FakeInntektskomponenten
 import no.nav.helse.sykepenger.sykepengegrunnlag.client.rettighetskategori.FakeRettighetskategori
 import no.nav.helse.sykepenger.sykepengegrunnlag.client.spedisjon.FakeSpedisjon
@@ -16,7 +15,6 @@ import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import java.util.UUID
 import kotlin.test.assertEquals
-import kotlin.test.assertNull
 
 internal class PersonAvstemmingRiverTest {
     private val fødselsnummer = lagIdentitetsnummer()
@@ -30,23 +28,14 @@ internal class PersonAvstemmingRiverTest {
     fun `personavstemming lagrer grunnlag fra Spleis`() {
         val id = Sykepengegrunnlag.Id(spleis.lagInfotrygdgrunnlag(fødselsnummer))
 
-        lagRapid(spleis.client).sendTestMessage(lagAvstemming(), fødselsnummer)
+        lagRapid().sendTestMessage(lagAvstemming(), fødselsnummer)
 
         assertEquals(Opphav.BACKFILL_INFOTRYGD, transaksjoner.transaksjon { it.sykepengegrunnlag.finnOrNull(id) }?.opphav)
     }
 
-    @Test
-    fun `personavstemming lagrer ingenting når backfill er av`() {
-        val id = Sykepengegrunnlag.Id(spleis.lagInfotrygdgrunnlag(fødselsnummer))
-
-        lagRapid(null).sendTestMessage(lagAvstemming(), fødselsnummer)
-
-        assertNull(transaksjoner.transaksjon { it.sykepengegrunnlag.finnOrNull(id) })
-    }
-
-    private fun lagRapid(spleis: Spleis?) =
+    private fun lagRapid() =
         TestRapid().apply {
-            registrerRivers(TestDatabase.dataSource, FakeSpedisjon().client, FakeRettighetskategori().client, FakeInntektskomponenten().client, spleis)
+            registrerRivers(TestDatabase.dataSource, FakeSpedisjon().client, FakeRettighetskategori().client, FakeInntektskomponenten().client, spleis.client)
         }
 
     private fun lagAvstemming() = """{"@event_name":"person_avstemming","@id":"${UUID.randomUUID()}","fødselsnummer":"$fødselsnummer"}"""

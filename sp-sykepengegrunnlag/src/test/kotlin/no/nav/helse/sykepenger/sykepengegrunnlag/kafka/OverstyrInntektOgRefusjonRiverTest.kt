@@ -7,6 +7,7 @@ import no.nav.helse.sykepenger.sykepengegrunnlag.TestDatabase
 import no.nav.helse.sykepenger.sykepengegrunnlag.client.inntektskomponenten.FakeInntektskomponenten
 import no.nav.helse.sykepenger.sykepengegrunnlag.client.rettighetskategori.FakeRettighetskategori
 import no.nav.helse.sykepenger.sykepengegrunnlag.client.spedisjon.FakeSpedisjon
+import no.nav.helse.sykepenger.sykepengegrunnlag.client.spleis.FakeSpleis
 import no.nav.helse.sykepenger.sykepengegrunnlag.db.PgSykepengegrunnlagRepository
 import no.nav.helse.sykepenger.sykepengegrunnlag.domain.AOrdningsinntekt
 import no.nav.helse.sykepenger.sykepengegrunnlag.domain.AOrdningsoppslag
@@ -43,7 +44,7 @@ internal class OverstyrInntektOgRefusjonRiverTest {
     private val meterRegistry = SimpleMeterRegistry()
     private val rapid =
         TestRapid(meterRegistry).apply {
-            registrerRivers(TestDatabase.dataSource, FakeSpedisjon().client, FakeRettighetskategori().client, FakeInntektskomponenten().client)
+            registrerRivers(TestDatabase.dataSource, FakeSpedisjon().client, FakeRettighetskategori().client, FakeInntektskomponenten().client, FakeSpleis().client)
         }
     private val outboxjobb = OutboxPubliseringsjobb(TestDatabase.dataSource, rapid, LeaderElection { true })
 

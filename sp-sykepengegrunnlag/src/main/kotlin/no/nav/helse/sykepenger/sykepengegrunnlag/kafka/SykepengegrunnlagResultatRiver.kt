@@ -16,7 +16,7 @@ import no.nav.sykepenger.libs.logging.loggInfo
 import no.nav.sykepenger.libs.logging.medMdc
 import java.util.UUID
 
-/** Svarer med grunnlaget for en ID, med valgfri backfill fra Spleis når ID-en er ukjent. */
+/** Svarer med grunnlaget for en ID, med backfill fra Spleis når ID-en er ukjent. */
 internal class SykepengegrunnlagResultatRiver(
     rapidsConnection: RapidsConnection,
     private val oppslag: Sykepengegrunnlagsoppslag,

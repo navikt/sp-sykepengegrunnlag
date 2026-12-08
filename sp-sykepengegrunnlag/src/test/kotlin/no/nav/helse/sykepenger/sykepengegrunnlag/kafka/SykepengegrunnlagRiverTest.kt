@@ -5,6 +5,7 @@ import no.nav.helse.sykepenger.sykepengegrunnlag.TestDatabase
 import no.nav.helse.sykepenger.sykepengegrunnlag.client.inntektskomponenten.FakeInntektskomponenten
 import no.nav.helse.sykepenger.sykepengegrunnlag.client.rettighetskategori.FakeRettighetskategori
 import no.nav.helse.sykepenger.sykepengegrunnlag.client.spedisjon.FakeSpedisjon
+import no.nav.helse.sykepenger.sykepengegrunnlag.client.spleis.FakeSpleis
 import no.nav.helse.sykepenger.sykepengegrunnlag.registrerRivers
 import no.nav.sykepenger.libs.testing.testdata.lagIdentitetsnummer
 import no.nav.sykepenger.libs.testing.testdata.lagOrganisasjonsnummer
@@ -27,7 +28,7 @@ internal class SykepengegrunnlagRiverTest {
     private val inntektskomponenten = FakeInntektskomponenten()
     private val rapid =
         TestRapid().apply {
-            registrerRivers(TestDatabase.dataSource, spedisjon.client, rettighetskategori.client, inntektskomponenten.client)
+            registrerRivers(TestDatabase.dataSource, spedisjon.client, rettighetskategori.client, inntektskomponenten.client, FakeSpleis().client)
         }
 
     @BeforeEach

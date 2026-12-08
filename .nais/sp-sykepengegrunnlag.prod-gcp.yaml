@@ -34,8 +34,6 @@ spec:
           - id: f787f900-6697-440d-a086-d5bb56e26a9c # tbd
           - id: 54273224-e40a-4e3d-b3cb-2219603058f9 # speil-riksrevisjonen-lesetilgang
   env:
-    - name: SYKEPENGEGRUNNLAG_BACKFILL_AKTIVERT
-      value: "false"
     - name: SPLEIS_API_SCOPE
       value: "api://prod-gcp.tbd.spleis-api/.default"
     - name: TILGANGSMASKINEN_SCOPE

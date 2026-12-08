@@ -134,7 +134,7 @@ internal class SykepengegrunnlagBackfill(
 
 internal class Sykepengegrunnlagsoppslag(
     private val transaksjoner: TransaksjonProvider,
-    private val backfill: SykepengegrunnlagBackfill?,
+    private val backfill: SykepengegrunnlagBackfill,
 ) {
     fun finn(
         fødselsnummer: Identitetsnummer,
@@ -143,7 +143,7 @@ internal class Sykepengegrunnlagsoppslag(
         fun lokalt() = transaksjoner.transaksjon { it.sykepengegrunnlag.finnOrNull(id) }
         val kjentGrunnlag = lokalt()
         if (kjentGrunnlag != null) return kjentGrunnlag.takeIf { it.fødselsnummer == fødselsnummer }
-        backfill?.kjør(fødselsnummer) ?: return null
+        backfill.kjør(fødselsnummer)
         return lokalt()?.takeIf { it.fødselsnummer == fødselsnummer }
     }
 }

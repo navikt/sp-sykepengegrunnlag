@@ -26,9 +26,10 @@ internal class SykepengegrunnlagResultatRiverTest {
     private val spedisjon = FakeSpedisjon()
     private val rettighetskategori = FakeRettighetskategori()
     private val inntektskomponenten = FakeInntektskomponenten()
+    private val spleis = FakeSpleis()
     private val rapid =
         TestRapid().apply {
-            registrerRivers(TestDatabase.dataSource, spedisjon.client, rettighetskategori.client, inntektskomponenten.client)
+            registrerRivers(TestDatabase.dataSource, spedisjon.client, rettighetskategori.client, inntektskomponenten.client, spleis.client)
         }
     private val outboxjobb = OutboxPubliseringsjobb(TestDatabase.dataSource, rapid, LeaderElection { true })
 
@@ -169,20 +170,16 @@ internal class SykepengegrunnlagResultatRiverTest {
     }
 
     @Test
-    fun `svarer ikke når ID-en er ukjent og backfill er av`() {
+    fun `svarer ikke når ID-en er ukjent også i Spleis`() {
         rapid.sendTestMessage(lagResultatbehov(UUID.randomUUID().toString()), FØDSELSNUMMER)
 
+        assertEquals(1, spleis.antallOppslag)
         assertEquals(0, rapid.inspektør.size)
     }
 
     @Test
     fun `svarer i samme behandling når backfill finner den ukjente ID-en`() {
-        val spleis = FakeSpleis()
         val id = spleis.lagInfotrygdgrunnlag(FØDSELSNUMMER, felt = mapOf("grunnbeløp" to 93634, "seksG" to 561804))
-        val rapid =
-            TestRapid().apply {
-                registrerRivers(TestDatabase.dataSource, spedisjon.client, rettighetskategori.client, inntektskomponenten.client, spleis.client)
-            }
 
         rapid.sendTestMessage(lagResultatbehov(id.toString()), FØDSELSNUMMER)
 
