@@ -3,6 +3,7 @@ package no.nav.helse.sykepenger.sykepengegrunnlag.application
 import no.nav.helse.sykepenger.sykepengegrunnlag.domain.Arbeidsgiverinntekt
 import no.nav.helse.sykepenger.sykepengegrunnlag.domain.Hovedkategori
 import no.nav.helse.sykepenger.sykepengegrunnlag.domain.Inntektskilde
+import no.nav.helse.sykepenger.sykepengegrunnlag.domain.Inntektsmelding
 import no.nav.helse.sykepenger.sykepengegrunnlag.domain.InternDokumentId
 import no.nav.helse.sykepenger.sykepengegrunnlag.domain.Sykepengegrunnlag
 import no.nav.helse.sykepenger.sykepengegrunnlag.domain.Sykepengegrunnlagsbehov
@@ -19,8 +20,18 @@ internal class Sykepengegrunnlagsfastsettelse(
     /**
      * Oppslagene gjøres utenfor databasetransaksjonene, slik at ingen transaksjon står åpen mens vi venter på andre systemer. To like behov
      * samtidig kan derfor gi to grunnlag, men da gjenbrukes det nyeste neste gang.
+     *
+     * Inntektsmeldingene hentes før gjenbrukssjekken, fordi Spleis kan vise til en inntektsmelding med en alias-ID, mens grunnlaget har
+     * hoved-ID-en fra Spedisjon.
      */
-    fun fastsett(behov: Sykepengegrunnlagsbehov): Sykepengegrunnlag {
+    fun fastsett(behovFraSpleis: Sykepengegrunnlagsbehov): Sykepengegrunnlag {
+        val hentedeInntektsmeldinger =
+            behovFraSpleis.arbeidsgivere
+                .mapNotNull { it.inntektsmeldingInternDokumentId }
+                .takeIf { it.isNotEmpty() }
+                ?.let(inntektsmeldinger::hent)
+                .orEmpty()
+        val behov = behovFraSpleis.medHovedIder(hentedeInntektsmeldinger)
         finnGrunnlagSomKanGjenbrukes(behov)?.let { return it }
         val hovedkategori = rettighetskategorier.hentHovedkategori(behov.rettighetskategoriId, behov.fødselsnummer)
         val søknadInternDokumentId = behov.søknadInternDokumentId
@@ -31,7 +42,7 @@ internal class Sykepengegrunnlagsfastsettelse(
             return fastsettForSelvstendig(behov, søknadInternDokumentId)
         }
         check(hovedkategori == Hovedkategori.ARBEIDSTAKER) { "Hovedkategorien $hovedkategori støttes ikke ennå" }
-        return fastsettForArbeidsgivere(behov)
+        return fastsettForArbeidsgivere(behov, hentedeInntektsmeldinger.distinct())
     }
 
     /** Bare det nyeste grunnlaget gjenbrukes, slik at det nyeste alltid er det Spleis bruker når neste endring kommer. */
@@ -52,13 +63,10 @@ internal class Sykepengegrunnlagsfastsettelse(
         return grunnlag
     }
 
-    private fun fastsettForArbeidsgivere(behov: Sykepengegrunnlagsbehov): Sykepengegrunnlag {
-        val inntektsmeldinger =
-            behov.arbeidsgivere
-                .mapNotNull { it.inntektsmeldingInternDokumentId }
-                .takeIf { it.isNotEmpty() }
-                ?.let(inntektsmeldinger::hent)
-                .orEmpty()
+    private fun fastsettForArbeidsgivere(
+        behov: Sykepengegrunnlagsbehov,
+        inntektsmeldinger: List<Inntektsmelding>,
+    ): Sykepengegrunnlag {
         val aOrdningsoppslag =
             if (behov.arbeidsgivere.none { it.inntektskilde == Inntektskilde.A_ORDNINGEN }) {
                 null

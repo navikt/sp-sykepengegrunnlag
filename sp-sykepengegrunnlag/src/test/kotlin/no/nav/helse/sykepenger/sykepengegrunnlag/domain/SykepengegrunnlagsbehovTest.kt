@@ -2,9 +2,12 @@ package no.nav.helse.sykepenger.sykepengegrunnlag.domain
 
 import no.nav.sykepenger.libs.testing.testdata.lagIdentitetsnummer
 import no.nav.sykepenger.libs.testing.testdata.lagOrganisasjonsnummer
+import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertDoesNotThrow
 import org.junit.jupiter.api.assertThrows
+import java.math.BigDecimal
+import java.time.Instant
 import java.time.LocalDate
 import java.util.UUID
 
@@ -40,6 +43,32 @@ internal class SykepengegrunnlagsbehovTest {
     fun `arbeidsgiver med inntektskilden A_ORDNINGEN kan ikke ha inntektsmelding`() {
         assertThrows<IllegalArgumentException> { lagArbeidsgiver(Inntektskilde.A_ORDNINGEN, InternDokumentId(UUID.randomUUID())) }
     }
+
+    @Test
+    fun `bytter ID-ene til inntektsmeldingene med hoved-ID-ene og lar andre arbeidsgivere være`() {
+        val alias = InternDokumentId(UUID.randomUUID())
+        val hovedId = InternDokumentId(UUID.randomUUID())
+        val fraAOrdningen = lagArbeidsgiver()
+        val behov = lagBehov(arbeidsgivere = listOf(lagArbeidsgiver(Inntektskilde.INNTEKTSMELDING, alias), fraAOrdningen))
+
+        val medHovedIder = behov.medHovedIder(listOf(lagInntektsmelding(hovedId, aliaser = listOf(alias))))
+
+        assertEquals(listOf(hovedId, null), medHovedIder.arbeidsgivere.map { it.inntektsmeldingInternDokumentId })
+        assertEquals(fraAOrdningen, medHovedIder.arbeidsgivere.last())
+    }
+
+    private fun lagInntektsmelding(
+        internDokumentId: InternDokumentId,
+        aliaser: List<InternDokumentId>,
+    ) = Inntektsmelding(
+        internDokumentId = internDokumentId,
+        inntektsmeldingId = InntektsmeldingId(UUID.randomUUID()),
+        orgnummer = Organisasjonsnummer.fraString(lagOrganisasjonsnummer()),
+        beregnetInntektMånedlig = BigDecimal("30000"),
+        mottattDato = Instant.now(),
+        hentet = Instant.now(),
+        aliaser = aliaser,
+    )
 
     private fun lagArbeidsgiver(
         inntektskilde: Inntektskilde = Inntektskilde.A_ORDNINGEN,

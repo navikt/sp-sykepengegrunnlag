@@ -13,6 +13,7 @@ import java.util.UUID
 
 internal class FakeSpedisjon {
     private val meldinger = mutableMapOf<UUID, Map<String, Any>>()
+    private val hovedIdForAlias = mutableMapOf<UUID, UUID>()
     private var feiler = false
     var antallOppslag = 0
         private set
@@ -58,6 +59,12 @@ internal class FakeSpedisjon {
                 "jsonBody" to objectMapper.writeValueAsString(inntektsmelding),
             )
         return internDokumentId
+    }
+
+    /** Gir meldingen en ny alias-ID, slik Spedisjon har for meldinger som ble sendt flere ganger med ulik ID. */
+    fun lagAlias(internDokumentId: UUID): UUID {
+        check(internDokumentId in meldinger) { "Ukjent melding $internDokumentId" }
+        return UUID.randomUUID().also { hovedIdForAlias[it] = internDokumentId }
     }
 
     data class InntektsÅr(
@@ -125,7 +132,15 @@ internal class FakeSpedisjon {
                 .path("internDokumentIder")
                 .toList()
                 .map { UUID.fromString(it.asString()) }
-        val body = mapOf("meldinger" to internDokumentIder.mapNotNull { meldinger[it] })
+        // Som i Spedisjon: treff på alias gir meldingen med hoved-ID-en, og samme melding kan komme flere ganger.
+        val body =
+            mapOf(
+                "meldinger" to
+                    internDokumentIder.mapNotNull { id ->
+                        val hovedId = hovedIdForAlias[id] ?: id
+                        meldinger[hovedId]?.plus("aliaser" to hovedIdForAlias.filterValues { it == hovedId }.keys.map(UUID::toString))
+                    },
+            )
         return MockHttpResponse(objectMapper.writeValueAsString(body), 200)
     }
 

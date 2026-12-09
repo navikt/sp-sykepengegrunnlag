@@ -8,6 +8,7 @@ import no.nav.helse.sykepenger.sykepengegrunnlag.domain.Inntektsmelding
 import no.nav.helse.sykepenger.sykepengegrunnlag.domain.InntektsmeldingId
 import no.nav.helse.sykepenger.sykepengegrunnlag.domain.InternDokumentId
 import no.nav.helse.sykepenger.sykepengegrunnlag.domain.Organisasjonsnummer
+import no.nav.helse.sykepenger.sykepengegrunnlag.domain.finnMedId
 import tools.jackson.module.kotlin.jacksonObjectMapper
 import java.math.BigDecimal
 import java.time.Instant
@@ -22,10 +23,10 @@ internal class SpedisjonInntektsmeldinger(
         val uuider = internDokumentIder.map { it.uuid }
         val meldinger = spedisjonClient.hentMeldinger(uuider).getOrThrow().meldinger
         val hentet = Instant.now()
-        val mangler = uuider - meldinger.map { it.internDokumentId }.toSet()
-        check(mangler.isEmpty()) { "Spedisjon mangler inntektsmeldinger: $mangler" }
-        val etterId = meldinger.associateBy { it.internDokumentId }
-        return uuider.map { etterId.getValue(it).inntektsmelding(hentet) }
+        val inntektsmeldinger = meldinger.map { it.inntektsmelding(hentet) }
+        val mangler = internDokumentIder.filter { id -> inntektsmeldinger.none { it.harId(id) } }
+        check(mangler.isEmpty()) { "Spedisjon mangler inntektsmeldinger: ${mangler.map { it.uuid }}" }
+        return internDokumentIder.map(inntektsmeldinger::finnMedId)
     }
 
     private fun HentMeldingResponse.inntektsmelding(hentet: Instant): Inntektsmelding {
@@ -37,6 +38,7 @@ internal class SpedisjonInntektsmeldinger(
             beregnetInntektMånedlig = BigDecimal(body.path("beregnetInntekt").asString()),
             mottattDato = LocalDateTime.parse(body.path("mottattDato").asString()).atZone(OSLO).toInstant(),
             hentet = hentet,
+            aliaser = aliaser.map(::InternDokumentId),
         )
     }
 

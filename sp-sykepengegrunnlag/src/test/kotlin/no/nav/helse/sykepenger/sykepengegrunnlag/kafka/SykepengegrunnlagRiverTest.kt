@@ -151,7 +151,7 @@ internal class SykepengegrunnlagRiverTest {
                 .asString(),
         )
         assertEquals(listOf(UUID.fromString(id)), TestDatabase.grunnlag().map { it.id })
-        assertEquals(1, spedisjon.antallOppslag)
+        assertEquals(2, spedisjon.antallOppslag)
         assertEquals(1, rettighetskategori.antallOppslag)
         assertEquals(1, inntektskomponenten.kall.size)
     }

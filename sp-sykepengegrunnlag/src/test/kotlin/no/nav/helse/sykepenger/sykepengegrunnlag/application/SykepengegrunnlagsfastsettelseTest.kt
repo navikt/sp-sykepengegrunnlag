@@ -56,6 +56,18 @@ internal class SykepengegrunnlagsfastsettelseTest {
     }
 
     @Test
+    fun `fastsetter grunnlaget med hoved-ID-en når behovet viser til inntektsmeldingen med en alias-ID`() {
+        val inntektsmelding = lagInntektsmelding(A1, månedlig = "30000")
+        val alias = inntektsmeldinger.lagAlias(inntektsmelding)
+        val behov = lagBehov(arbeidsgivere = listOf(fraInntektsmelding(inntektsmelding).copy(inntektsmeldingInternDokumentId = alias)))
+
+        val grunnlag = fastsettelse.fastsett(behov)
+
+        assertEquals(inntektsmelding.internDokumentId, grunnlag.arbeidsgivere.single().inntektsmeldingInternDokumentId)
+        assertEquals(listOf(inntektsmelding.internDokumentId), repository.inntektsmeldinger.map { it.internDokumentId })
+    }
+
+    @Test
     fun `henter a-ordningen én gang for alle arbeidsgiverne med inntektskilden A_ORDNINGEN`() {
         lagAOrdningsinntekt(A1, beløp = "30000")
         lagAOrdningsinntekt(A2, beløp = "15000")
@@ -132,7 +144,7 @@ internal class SykepengegrunnlagsfastsettelseTest {
     }
 
     @Test
-    fun `gjenbruker grunnlaget uten nye oppslag når det samme behovet kommer på nytt`() {
+    fun `gjenbruker grunnlaget og henter bare inntektsmeldingene på nytt når det samme behovet kommer på nytt`() {
         val inntektsmelding = lagInntektsmelding(A1, månedlig = "30000")
         lagAOrdningsinntekt(A2, beløp = "15000")
         val behov = lagBehov(arbeidsgivere = listOf(fraInntektsmelding(inntektsmelding), fraAOrdningen(A2)))
@@ -143,8 +155,27 @@ internal class SykepengegrunnlagsfastsettelseTest {
         assertEquals(første.id, andre.id)
         assertEquals(listOf(første.id), repository.alle.map { it.id })
         assertEquals(1, rettighetskategorier.antallOppslag)
-        assertEquals(1, inntektsmeldinger.antallOppslag)
+        assertEquals(2, inntektsmeldinger.antallOppslag)
         assertEquals(1, aOrdningen.antallOppslag)
+    }
+
+    @Test
+    fun `gjenbruker grunnlaget når det samme behovet kommer på nytt med en alias-ID`() {
+        val inntektsmelding = lagInntektsmelding(A1, månedlig = "30000")
+        val alias = inntektsmeldinger.lagAlias(inntektsmelding)
+        val rettighetskategoriId = rettighetskategorier.lagRettighetskategori()
+        val første = fastsettelse.fastsett(lagBehov(arbeidsgivere = listOf(fraInntektsmelding(inntektsmelding)), rettighetskategoriId = rettighetskategoriId))
+
+        val andre =
+            fastsettelse.fastsett(
+                lagBehov(
+                    arbeidsgivere = listOf(fraInntektsmelding(inntektsmelding).copy(inntektsmeldingInternDokumentId = alias)),
+                    rettighetskategoriId = rettighetskategoriId,
+                ),
+            )
+
+        assertEquals(første.id, andre.id)
+        assertEquals(listOf(første.id), repository.alle.map { it.id })
     }
 
     @Test

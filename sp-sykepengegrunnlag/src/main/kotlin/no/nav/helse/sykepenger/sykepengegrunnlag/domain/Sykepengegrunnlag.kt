@@ -31,7 +31,13 @@ internal data class Inntektsmelding(
     val beregnetInntektMånedlig: BigDecimal,
     val mottattDato: Instant,
     val hentet: Instant,
-)
+    /** Andre ID-er inntektsmeldingen har i Spedisjon. Spleis kan vise til den med et alias. Lagres ikke. */
+    val aliaser: List<InternDokumentId> = emptyList(),
+) {
+    fun harId(id: InternDokumentId) = id == internDokumentId || id in aliaser
+}
+
+internal fun List<Inntektsmelding>.finnMedId(id: InternDokumentId): Inntektsmelding = first { it.harId(id) }
 
 @JvmInline
 internal value class SøknadId(
@@ -336,6 +342,21 @@ internal class Sykepengegrunnlagsbehov(
             "Behovet må ha enten arbeidsgivere eller søknad fra selvstendig næringsdrivende"
         }
     }
+
+    /** Spleis kan vise til en inntektsmelding med en alias-ID fra Spedisjon. Bytter ID-ene med hoved-ID-ene til de hentede inntektsmeldingene. */
+    fun medHovedIder(inntektsmeldinger: List<Inntektsmelding>) =
+        Sykepengegrunnlagsbehov(
+            fødselsnummer = fødselsnummer,
+            skjæringstidspunkt = skjæringstidspunkt,
+            rettighetskategoriId = rettighetskategoriId,
+            arbeidsgivere =
+                arbeidsgivere.map { arbeidsgiver ->
+                    arbeidsgiver.inntektsmeldingInternDokumentId
+                        ?.let { arbeidsgiver.copy(inntektsmeldingInternDokumentId = inntektsmeldinger.finnMedId(it).internDokumentId) }
+                        ?: arbeidsgiver
+                },
+            søknadInternDokumentId = søknadInternDokumentId,
+        )
 
     data class Arbeidsgiver(
         val orgnummer: Organisasjonsnummer,

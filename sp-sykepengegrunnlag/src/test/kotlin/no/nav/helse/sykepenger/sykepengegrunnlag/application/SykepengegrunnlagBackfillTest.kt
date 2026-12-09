@@ -110,6 +110,38 @@ internal class SykepengegrunnlagBackfillTest {
     }
 
     @Test
+    fun `lagrer hoved-ID-en når Spleis viser til inntektsmeldingen med en alias-ID`() {
+        val a1 = lagOrganisasjonsnummer()
+        val a2 = lagOrganisasjonsnummer()
+        val inntektsmeldingA1 = spedisjon.lagInntektsmelding(fødselsnummer.verdi, a1)
+        val inntektsmeldingA2 = spedisjon.lagInntektsmelding(fødselsnummer.verdi, a2)
+        val alias = spedisjon.lagAlias(inntektsmeldingA1)
+        val id =
+            spleis.lagGrunnlag(
+                fødselsnummer.verdi,
+                felt =
+                    mapOf(
+                        "arbeidsgivere" to
+                            listOf(
+                                lagArbeidsgiver(a1, "INNTEKTSMELDING", alias),
+                                lagArbeidsgiver(a2, "INNTEKTSMELDING", inntektsmeldingA2),
+                            ),
+                    ),
+            )
+
+        val grunnlag = assertNotNull(oppslag.finn(fødselsnummer, Sykepengegrunnlag.Id(id)))
+
+        assertEquals(listOf(inntektsmeldingA1, inntektsmeldingA2).map(::InternDokumentId), grunnlag.arbeidsgivere.map { it.inntektsmeldingInternDokumentId })
+        assertEquals(
+            setOf(inntektsmeldingA1, inntektsmeldingA2).map(::InternDokumentId).toSet(),
+            transaksjoner.sykepengegrunnlag.inntektsmeldinger
+                .map { it.internDokumentId }
+                .toSet(),
+        )
+        assertEquals(1, spedisjon.antallOppslag)
+    }
+
+    @Test
     fun `henter hele blokken med pensjonsgivende inntekt fra søknaden og bevarer beløpene fra Spleis`() {
         val søknadId =
             spedisjon.lagSelvstendigSøknad(

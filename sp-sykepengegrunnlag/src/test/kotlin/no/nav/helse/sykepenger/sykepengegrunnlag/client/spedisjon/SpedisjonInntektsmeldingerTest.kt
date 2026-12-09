@@ -36,6 +36,20 @@ internal class SpedisjonInntektsmeldingerTest {
     }
 
     @Test
+    fun `finner inntektsmeldinger på alias-ID og gir hoved-ID-en og aliasene`() {
+        val første = spedisjon.lagInntektsmelding(FØDSELSNUMMER, A1)
+        val andre = spedisjon.lagInntektsmelding(FØDSELSNUMMER, A2)
+        val aliasForFørste = spedisjon.lagAlias(første)
+        val aliasForAndre = spedisjon.lagAlias(andre)
+
+        val hentet = inntektsmeldinger.hent(listOf(aliasForAndre, første, aliasForFørste).map(::InternDokumentId))
+
+        assertEquals(listOf(andre, første, første), hentet.map { it.internDokumentId.uuid })
+        assertEquals(listOf(listOf(aliasForAndre), listOf(aliasForFørste), listOf(aliasForFørste)), hentet.map { it.aliaser.map(InternDokumentId::uuid) })
+        assertEquals(1, spedisjon.antallOppslag)
+    }
+
+    @Test
     fun `feiler når Spedisjon mangler en inntektsmelding`() {
         val finnes = spedisjon.lagInntektsmelding(FØDSELSNUMMER, A1)
 

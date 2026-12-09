@@ -56,6 +56,14 @@ internal class FakeInntektsmeldinger(
         inntektsmeldinger[inntektsmelding.internDokumentId] = inntektsmelding
     }
 
+    /** Inntektsmeldingen kan da hentes med alias-ID-en, men har fortsatt hoved-ID-en, slik som i Spedisjon. */
+    fun lagAlias(inntektsmelding: Inntektsmelding): InternDokumentId {
+        val alias = InternDokumentId(UUID.randomUUID())
+        val medAlias = inntektsmeldinger.getValue(inntektsmelding.internDokumentId).let { it.copy(aliaser = it.aliaser + alias) }
+        (medAlias.aliaser + medAlias.internDokumentId).forEach { inntektsmeldinger[it] = medAlias }
+        return alias
+    }
+
     override fun hent(internDokumentIder: List<InternDokumentId>) = oppslag { internDokumentIder.map(inntektsmeldinger::getValue) }
 }
 

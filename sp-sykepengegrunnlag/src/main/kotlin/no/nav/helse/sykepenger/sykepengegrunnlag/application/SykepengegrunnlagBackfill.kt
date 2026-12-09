@@ -12,6 +12,7 @@ import no.nav.helse.sykepenger.sykepengegrunnlag.domain.RettighetskategoriId
 import no.nav.helse.sykepenger.sykepengegrunnlag.domain.Selvstendiginntekt
 import no.nav.helse.sykepenger.sykepengegrunnlag.domain.Sykepengegrunnlag
 import no.nav.helse.sykepenger.sykepengegrunnlag.domain.Søknad
+import no.nav.helse.sykepenger.sykepengegrunnlag.domain.finnMedId
 import no.nav.sykepenger.libs.logging.loggError
 import java.math.BigDecimal
 import java.time.Instant
@@ -54,9 +55,9 @@ internal class SykepengegrunnlagBackfill(
         val inntektsmeldingIder = nye.flatMap { it.arbeidsgivere }.mapNotNull { it.inntektsmeldingId() }.distinct()
         val hentedeInntektsmeldinger =
             if (inntektsmeldingIder.isEmpty()) {
-                emptyMap()
+                emptyList()
             } else {
-                inntektsmeldinger.hent(inntektsmeldingIder).associateBy { it.internDokumentId }
+                inntektsmeldinger.hent(inntektsmeldingIder)
             }
         val hentedeSøknader =
             nye
@@ -66,10 +67,10 @@ internal class SykepengegrunnlagBackfill(
 
         val grunnlagMedKilder =
             nye.map { grunnlag ->
-                val inntektsmeldinger = grunnlag.arbeidsgivere.mapNotNull { it.inntektsmeldingId()?.let(hentedeInntektsmeldinger::getValue) }
+                val inntektsmeldinger = grunnlag.arbeidsgivere.mapNotNull { it.inntektsmeldingId()?.let(hentedeInntektsmeldinger::finnMedId) }
                 val arbeidsgivere =
                     grunnlag.arbeidsgivere.map { arbeidsgiver ->
-                        val dokument = arbeidsgiver.inntektsmeldingId()?.let(hentedeInntektsmeldinger::getValue)
+                        val dokument = arbeidsgiver.inntektsmeldingId()?.let(hentedeInntektsmeldinger::finnMedId)
                         arbeidsgiver.copy(inntektsmeldingInternDokumentId = dokument?.internDokumentId, inntektsmeldingHentet = dokument?.hentet)
                     }
                 val (selvstendig, søknad) =
