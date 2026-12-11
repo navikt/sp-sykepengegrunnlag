@@ -15,7 +15,7 @@ sykepenger-libs-testing = "20261201.1521"
 [libraries]
 flyway-database-postgresql = { module = "org.flywaydb:flyway-database-postgresql", version.ref = "flyway" }
 hikaricp = "com.zaxxer:HikariCP:7.1.0"
-cloud-sql-postgres-socket-factory = "com.google.cloud.sql:postgres-socket-factory:1.31.1"
+cloud-sql-postgres-socket-factory = "com.google.cloud.sql:postgres-socket-factory:1.31.2"
 kotliquery = "com.github.seratch:kotliquery:1.9.1"
 postgresql = "org.postgresql:postgresql:42.7.15"
 rapids-and-rivers = "com.github.navikt:rapids-and-rivers:2026111908531795074794"
