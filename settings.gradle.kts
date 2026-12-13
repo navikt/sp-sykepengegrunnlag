@@ -1,4 +1,4 @@
-rootProject.name = "sp-sykepengegrunnlag"
+rootProject.name = "sp-sykepengegrunnlag-parent"
 include(
     "migreringer",
     "sp-sykepengegrunnlag",

@@ -2,15 +2,15 @@
 flyway = "13.13.0"
 ktor = "3.6.2"
 tbd-libs = "20261210.0930"
-sykepengerGradlePlugins = "20261209.1504"
-sykepenger-libs-kafka-test = "20261201.1521"
-sykepenger-libs-ktor-auth = "20261201.1521"
-sykepenger-libs-ktor-openapi = "20261201.1521"
-sykepenger-libs-leader-election = "20261201.1521"
-sykepenger-libs-logging = "20261201.1521"
-sykepenger-libs-outbox = "20261201.1521"
-sykepenger-libs-postgres = "20261201.1521"
-sykepenger-libs-testing = "20261201.1521"
+sykepengerGradlePlugins = "20261213.1315"
+sp-libs-kafka-test = "20261213.1335"
+sp-libs-ktor-auth = "20261213.1335"
+sp-libs-ktor-openapi = "20261213.1335"
+sp-libs-leader-election = "20261213.1335"
+sp-libs-logging = "20261213.1335"
+sp-libs-outbox = "20261213.1335"
+sp-libs-postgres = "20261213.1335"
+sp-libs-testing = "20261213.1335"
 
 [libraries]
 flyway-database-postgresql = { module = "org.flywaydb:flyway-database-postgresql", version.ref = "flyway" }
@@ -19,14 +19,14 @@ cloud-sql-postgres-socket-factory = "com.google.cloud.sql:postgres-socket-factor
 kotliquery = "com.github.seratch:kotliquery:1.9.1"
 postgresql = "org.postgresql:postgresql:42.7.15"
 rapids-and-rivers = "com.github.navikt:rapids-and-rivers:2026111908531795074794"
-sykepengerLibs-logging = { module = "no.nav.sykepenger.libs:logging", version.ref = "sykepenger-libs-logging" }
-sykepengerLibs-ktor-auth = { module = "no.nav.sykepenger.libs:ktor-auth", version.ref = "sykepenger-libs-ktor-auth" }
-sykepengerLibs-ktor-openapi = { module = "no.nav.sykepenger.libs:ktor-openapi", version.ref = "sykepenger-libs-ktor-openapi" }
-sykepengerLibs-leader-election = { module = "no.nav.sykepenger.libs:leader-election", version.ref = "sykepenger-libs-leader-election" }
-sykepengerLibs-outbox = { module = "no.nav.sykepenger.libs:outbox", version.ref = "sykepenger-libs-outbox" }
-sykepengerLibs-kafka-test = { module = "no.nav.sykepenger.libs:kafka-test", version.ref = "sykepenger-libs-kafka-test" }
-sykepengerLibs-postgres = { module = "no.nav.sykepenger.libs:postgres", version.ref = "sykepenger-libs-postgres" }
-sykepengerLibs-testing = { module = "no.nav.sykepenger.libs:testing", version.ref = "sykepenger-libs-testing" }
+sp-libs-logging = { module = "no.nav.sykepenger.libs:sp-libs-logging", version.ref = "sp-libs-logging" }
+sp-libs-ktor-auth = { module = "no.nav.sykepenger.libs:sp-libs-ktor-auth", version.ref = "sp-libs-ktor-auth" }
+sp-libs-ktor-openapi = { module = "no.nav.sykepenger.libs:sp-libs-ktor-openapi", version.ref = "sp-libs-ktor-openapi" }
+sp-libs-leader-election = { module = "no.nav.sykepenger.libs:sp-libs-leader-election", version.ref = "sp-libs-leader-election" }
+sp-libs-outbox = { module = "no.nav.sykepenger.libs:sp-libs-outbox", version.ref = "sp-libs-outbox" }
+sp-libs-kafka-test = { module = "no.nav.sykepenger.libs:sp-libs-kafka-test", version.ref = "sp-libs-kafka-test" }
+sp-libs-postgres = { module = "no.nav.sykepenger.libs:sp-libs-postgres", version.ref = "sp-libs-postgres" }
+sp-libs-testing = { module = "no.nav.sykepenger.libs:sp-libs-testing", version.ref = "sp-libs-testing" }
 
 ktor-serialization-jackson3 = { module = "io.ktor:ktor-serialization-jackson3", version.ref = "ktor" }
 ktor-server-content-negotiation = { module = "io.ktor:ktor-server-content-negotiation", version.ref = "ktor" }
@@ -44,6 +44,6 @@ tbd-libs-populasjonstilgangskontroll-provider-api = { module = "com.github.navik
 tbd-libs-populasjonstilgangskontroll-provider-tilgangsmaskinen = { module = "com.github.navikt.tbd-libs:populasjonstilgangskontroll-provider-tilgangsmaskinen", version.ref = "tbd-libs" }
 
 [plugins]
-sykepenger-deployable = { id = "no.nav.sykepenger.deployable", version.ref = "sykepengerGradlePlugins" }
-sykepenger-kotlin = { id = "no.nav.sykepenger.kotlin", version.ref = "sykepengerGradlePlugins" }
-sykepenger-root = { id = "no.nav.sykepenger.root", version.ref = "sykepengerGradlePlugins" }
+sykepenger-deployable = { id = "no.nav.sykepenger.gradle-plugins.deployable", version.ref = "sykepengerGradlePlugins" }
+sykepenger-kotlin = { id = "no.nav.sykepenger.gradle-plugins.kotlin", version.ref = "sykepengerGradlePlugins" }
+sykepenger-root = { id = "no.nav.sykepenger.gradle-plugins.root", version.ref = "sykepengerGradlePlugins" }
