@@ -535,7 +535,7 @@ internal class Sykepengegrunnlag private constructor(
      * - Nytt beløp, uansett kilde: inntekten byttes. Korrigert inntekt nullstilles, og skjønnsfastsettelsen nullstilles for alle,
      *   fordi den gjelder hele grunnlaget.
      * Spleis sender ikke eventen for arbeidsgivere som ikke er med i grunnlaget eller er deaktivert, og kommer den likevel, ignoreres den.
-     * Lovreferansene beholdes fra forrige grunnlag, som ved de andre endringene (navikt/sas-issues#500).
+     * Lovreferansene beholdes fra forrige grunnlag, som ved de andre endringene (navikt/sp-sas-issues#500).
      */
     fun korrigerInntektsmelding(inntektsmelding: Inntektsmelding): Sykepengegrunnlag? {
         val gjeldende = aktiveArbeidsgivere.singleOrNull { it.orgnummer == inntektsmelding.orgnummer } ?: return null
