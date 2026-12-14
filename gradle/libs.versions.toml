@@ -2,7 +2,7 @@
 flyway = "13.13.0"
 ktor = "3.6.2"
 tbd-libs = "20261213.0952"
-sykepengerGradlePlugins = "20261213.1315"
+sykepengerGradlePlugins = "20261213.1900"
 sp-libs-kafka-test = "20261213.1335"
 sp-libs-ktor-auth = "20261213.1335"
 sp-libs-ktor-openapi = "20261213.1335"
