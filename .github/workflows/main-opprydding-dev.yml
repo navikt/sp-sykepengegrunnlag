@@ -39,14 +39,14 @@ permissions:
 jobs:
   bygg-og-test:
     name: Bygg og test
-    uses: navikt/sp-github-workflows/.github/workflows/bygg-og-test-med-gradle.yml@8159d060278944690dc0f1eaf07b68a959ec6af9 # v1.0.17
+    uses: navikt/sp-github-workflows/.github/workflows/bygg-og-test-med-gradle.yml@d79c11a4d16aa4512db4d643f5b9f1bca4f9c6ce # v1.0.18
     permissions:
       contents: read
 
   bygg-image:
     name: Bygg image
     needs: bygg-og-test
-    uses: navikt/sp-github-workflows/.github/workflows/bygg-modul-image-med-jib.yml@8159d060278944690dc0f1eaf07b68a959ec6af9 # v1.0.17
+    uses: navikt/sp-github-workflows/.github/workflows/bygg-modul-image-med-jib.yml@d79c11a4d16aa4512db4d643f5b9f1bca4f9c6ce # v1.0.18
     with:
       modul: opprydding-dev
     permissions:
@@ -58,7 +58,7 @@ jobs:
   deploy-dev:
     name: Deploy til dev
     needs: bygg-image
-    uses: navikt/sp-github-workflows/.github/workflows/deploy-v2.yml@8159d060278944690dc0f1eaf07b68a959ec6af9 # v1.0.17
+    uses: navikt/sp-github-workflows/.github/workflows/deploy-v2.yml@d79c11a4d16aa4512db4d643f5b9f1bca4f9c6ce # v1.0.18
     with:
       manifest: .nais/opprydding-dev.yaml
       environment: dev-gcp

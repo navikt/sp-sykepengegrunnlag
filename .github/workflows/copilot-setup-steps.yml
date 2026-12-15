@@ -19,6 +19,6 @@ jobs:
       contents: read
 
     steps:
-      - uses: navikt/sp-github-workflows/.github/actions/copilot-setup-steps@8159d060278944690dc0f1eaf07b68a959ec6af9 # v1.0.17
+      - uses: navikt/sp-github-workflows/.github/actions/copilot-setup-steps@d79c11a4d16aa4512db4d643f5b9f1bca4f9c6ce # v1.0.18
         with:
           kotlin: true
