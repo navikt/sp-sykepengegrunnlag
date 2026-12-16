@@ -18,7 +18,7 @@ hikaricp = "com.zaxxer:HikariCP:7.1.0"
 cloud-sql-postgres-socket-factory = "com.google.cloud.sql:postgres-socket-factory:1.31.2"
 kotliquery = "com.github.seratch:kotliquery:1.9.1"
 postgresql = "org.postgresql:postgresql:42.7.15"
-rapids-and-rivers = "com.github.navikt:rapids-and-rivers:2026111908531795074794"
+rapids-and-rivers = "com.github.navikt:rapids-and-rivers:2026120808331796715208"
 sp-libs-logging = { module = "no.nav.sykepenger.libs:sp-libs-logging", version.ref = "sp-libs-logging" }
 sp-libs-ktor-auth = { module = "no.nav.sykepenger.libs:sp-libs-ktor-auth", version.ref = "sp-libs-ktor-auth" }
 sp-libs-ktor-openapi = { module = "no.nav.sykepenger.libs:sp-libs-ktor-openapi", version.ref = "sp-libs-ktor-openapi" }
