@@ -104,7 +104,14 @@ internal fun launchApplication(
                 }
             },
         ).apply {
-            registrerRivers(dataSource, spedisjonClient, rettighetskategoriClient, inntektskomponentenClient, spleis)
+            registrerRivers(
+                dataSource,
+                spedisjonClient,
+                rettighetskategoriClient,
+                inntektskomponentenClient,
+                spleis,
+                backfillVedPersonAvstemming = env["BACKFILL_VED_PERSON_AVSTEMMING"]?.toBooleanStrict() ?: true,
+            )
             val leaderElection = NaisLeaderElection(electorSseUrl = env.getValue("ELECTOR_SSE_URL"), hostname = env.getValue("HOSTNAME"))
             register(NaisLeaderElectionStatusListener(leaderElection))
             register(OutboxPubliseringsjobb(dataSource, this, leaderElection))
@@ -142,6 +149,7 @@ internal fun RapidsConnection.registrerRivers(
     rettighetskategoriClient: RettighetskategoriClient,
     inntektskomponentenClient: InntektskomponentenClient,
     spleis: Spleis,
+    backfillVedPersonAvstemming: Boolean = true,
 ) {
     val transaksjoner = PgTransaksjonProvider(dataSource)
     val backfill =
@@ -162,7 +170,7 @@ internal fun RapidsConnection.registrerRivers(
         ),
     )
     SykepengegrunnlagResultatRiver(this, Sykepengegrunnlagsoppslag(transaksjoner, backfill))
-    PersonAvstemmingRiver(this, backfill)
+    if (backfillVedPersonAvstemming) PersonAvstemmingRiver(this, backfill)
     SammenligningRiver(this, dataSource)
     val endring = Sykepengegrunnlagsendring(transaksjoner, SpedisjonInntektsmeldinger(spedisjonClient))
     SkjønnsmessigFastsettelseRiver(this, endring)

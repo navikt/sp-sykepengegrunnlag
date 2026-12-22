@@ -33,6 +33,9 @@ spec:
           - id: c0227409-2085-4eb2-b487-c4ba270986a3 # nais-team-tbd
           - id: f787f900-6697-440d-a086-d5bb56e26a9c # tbd
   env:
+    # Skrudd av i jula fordi den støyer. Skrus på igjen i navikt/sp-sas-issues#781.
+    - name: BACKFILL_VED_PERSON_AVSTEMMING
+      value: "false"
     - name: SPLEIS_API_SCOPE
       value: "api://prod-gcp.tbd.spleis-api/.default"
     - name: TILGANGSMASKINEN_SCOPE
