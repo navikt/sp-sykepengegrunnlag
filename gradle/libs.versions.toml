@@ -1,6 +1,6 @@
 [versions]
 flyway = "13.15.0"
-ktor = "3.6.2"
+ktor = "3.6.3"
 tbd-libs = "20261213.0952"
 sykepengerGradlePlugins = "20261214.0829"
 sp-libs-kafka-test = "20261213.1335"
